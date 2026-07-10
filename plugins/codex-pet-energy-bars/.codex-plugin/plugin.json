@@ -1,0 +1,21 @@
+{
+  "name": "codex-pet-energy-bars",
+  "version": "0.1.0+codex.20260710155904",
+  "description": "Adds weekly and five-hour quota energy bars above the Codex pet, with five low-energy moods.",
+  "author": {
+    "name": "Codex Pet Energy Bars contributors"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Codex Pet Energy Bars",
+    "shortDescription": "Turn Codex quota into your pet's energy.",
+    "longDescription": "Shows a purple W weekly quota bar and an orange 5H quota bar above any Codex pet. The five-hour balance drives five visible energy moods. No API key is required.",
+    "developerName": "Codex Pet Energy Bars contributors",
+    "category": "Productivity",
+    "capabilities": [
+      "Local quota monitoring",
+      "Pet energy overlay"
+    ],
+    "defaultPrompt": "Check or manage the energy bars above my Codex pet."
+  }
+}

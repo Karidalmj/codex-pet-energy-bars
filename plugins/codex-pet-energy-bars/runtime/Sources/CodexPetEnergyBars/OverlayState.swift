@@ -1,0 +1,80 @@
+import AppKit
+import Foundation
+
+struct PetAnchor: Equatable {
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+    let displayX: Double
+    let displayY: Double
+    let displayWidth: Double
+    let displayHeight: Double
+}
+
+struct PetOverlayState: Equatable {
+    let isOpen: Bool
+    let anchor: PetAnchor?
+}
+
+struct CodexStateReader {
+    let stateURL: URL
+
+    init(environment: [String: String] = ProcessInfo.processInfo.environment) {
+        let home = environment["CODEX_HOME"] ?? NSString(string: "~/.codex").expandingTildeInPath
+        stateURL = URL(fileURLWithPath: home).appendingPathComponent(".codex-global-state.json")
+    }
+
+    func read() throws -> PetOverlayState {
+        let data = try Data(contentsOf: stateURL)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw QuotaError.invalidResponse("Codex global state is not a JSON object")
+        }
+        let isOpen = root["electron-avatar-overlay-open"] as? Bool ?? false
+        guard
+            let bounds = root["electron-avatar-overlay-bounds"] as? [String: Any],
+            let anchor = bounds["anchor"] as? [String: Any],
+            let display = bounds["displayBounds"] as? [String: Any],
+            let x = Self.number(anchor["x"]),
+            let y = Self.number(anchor["y"]),
+            let width = Self.number(anchor["width"]),
+            let height = Self.number(anchor["height"]),
+            let displayX = Self.number(display["x"]),
+            let displayY = Self.number(display["y"]),
+            let displayWidth = Self.number(display["width"]),
+            let displayHeight = Self.number(display["height"])
+        else {
+            return PetOverlayState(isOpen: isOpen, anchor: nil)
+        }
+        return PetOverlayState(
+            isOpen: isOpen,
+            anchor: PetAnchor(
+                x: x, y: y, width: width, height: height,
+                displayX: displayX, displayY: displayY,
+                displayWidth: displayWidth, displayHeight: displayHeight
+            )
+        )
+    }
+
+    private static func number(_ value: Any?) -> Double? {
+        if let value = value as? NSNumber { return value.doubleValue }
+        if let value = value as? String { return Double(value) }
+        return nil
+    }
+}
+
+enum OverlayGeometry {
+    static let sidePadding: CGFloat = 10
+    static let barsHeight: CGFloat = 49
+
+    static func panelFrame(for anchor: PetAnchor) -> NSRect {
+        let width = CGFloat(anchor.width) + sidePadding * 2
+        let height = CGFloat(anchor.height) + barsHeight
+        let x = CGFloat(anchor.x) - sidePadding
+
+        // Electron stores screen coordinates from the top-left. AppKit stores them
+        // from the bottom-left, so preserve the pet's lower edge and grow upward.
+        let petBottom = CGFloat(anchor.displayY + anchor.displayHeight - anchor.y - anchor.height)
+        return NSRect(x: x, y: petBottom, width: width, height: height)
+    }
+}

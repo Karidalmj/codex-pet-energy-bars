@@ -1,0 +1,34 @@
+---
+name: codex-pet-energy-bars
+description: Install, start, stop, diagnose, or explain the W weekly and 5H quota energy bars above a Codex pet. Use whenever the user asks about pet energy, quota bars, pet low-energy moods, or this plugin.
+---
+
+# Codex Pet Energy Bars
+
+This plugin pairs any Codex pet with two local quota bars:
+
+- `W` is the remaining weekly quota and is purple.
+- `5H` is the remaining five-hour quota and is orange.
+- The `5H` balance controls five moods: energized, steady, tired, drained, and exhausted.
+
+The companion reads rate limits from the authenticated local Codex app-server. Never ask the user for `OPENAI_API_KEY`.
+
+## Manage the companion
+
+First run `"$PLUGIN_ROOT/scripts/status.sh"`.
+
+If the companion is not installed, run `"$PLUGIN_ROOT/runtime/install.sh"`. The runtime is bundled inside the plugin so GitHub Marketplace installs are self-contained. The first release supports macOS 13 or newer.
+
+To restart an installed companion:
+
+```sh
+launchctl kickstart -k "gui/$(id -u)/com.codex.pet-energy-bars"
+```
+
+To inspect current quota values without showing the overlay:
+
+```sh
+"$HOME/.local/share/codex-pet-energy-bars/bin/codex-pet-energy-bars" --once
+```
+
+Keep the overlay click-through and read-only. Do not modify Codex application files or a pet spritesheet.

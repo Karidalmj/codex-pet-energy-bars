@@ -1,0 +1,100 @@
+import AppKit
+import Foundation
+
+final class OverlayController: NSObject, NSApplicationDelegate {
+    private let stateReader = CodexStateReader()
+    private var panel: NSPanel!
+    private var overlayView: EnergyOverlayView!
+    private var quotaTimer: Timer?
+    private var positionTimer: Timer?
+    private var lastSnapshot: QuotaSnapshot?
+    private let mockSnapshot: QuotaSnapshot?
+
+    override init() {
+        let arguments = CommandLine.arguments
+        if let fiveIndex = arguments.firstIndex(of: "--mock-5h-used"),
+           arguments.indices.contains(fiveIndex + 1),
+           let fiveUsed = Double(arguments[fiveIndex + 1]) {
+            let weekUsed: Double
+            if let weekIndex = arguments.firstIndex(of: "--mock-week-used"),
+               arguments.indices.contains(weekIndex + 1) {
+                weekUsed = Double(arguments[weekIndex + 1]) ?? 40
+            } else {
+                weekUsed = 40
+            }
+            mockSnapshot = QuotaSnapshot(
+                fiveHour: QuotaWindow(usedPercent: fiveUsed, windowDurationMins: 300, resetsAt: nil),
+                weekly: QuotaWindow(usedPercent: weekUsed, windowDurationMins: 10080, resetsAt: nil),
+                fetchedAt: Date()
+            )
+        } else {
+            mockSnapshot = nil
+        }
+        super.init()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        panel = NSPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        panel.hidesOnDeactivate = false
+
+        overlayView = EnergyOverlayView(frame: .zero)
+        panel.contentView = overlayView
+        if let mockSnapshot {
+            lastSnapshot = mockSnapshot
+            overlayView.snapshot = mockSnapshot
+        } else {
+            refreshQuota()
+        }
+        refreshPosition()
+
+        positionTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.refreshPosition()
+        }
+        quotaTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            self?.refreshQuota()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        quotaTimer?.invalidate()
+        positionTimer?.invalidate()
+    }
+
+    private func refreshPosition() {
+        guard let state = try? stateReader.read(), state.isOpen, let anchor = state.anchor else {
+            panel.orderOut(nil)
+            return
+        }
+        let frame = OverlayGeometry.panelFrame(for: anchor)
+        overlayView.petSize = NSSize(width: anchor.width, height: anchor.height)
+        overlayView.frame = NSRect(origin: .zero, size: frame.size)
+        panel.setFrame(frame, display: false)
+        panel.orderFrontRegardless()
+    }
+
+    private func refreshQuota() {
+        guard mockSnapshot == nil else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            do {
+                let snapshot = try CodexAppServerClient().fetchRateLimits()
+                DispatchQueue.main.async {
+                    self?.lastSnapshot = snapshot
+                    self?.overlayView.snapshot = snapshot
+                }
+            } catch {
+                fputs("codex-pet-energy-bars: \(error.localizedDescription)\n", stderr)
+            }
+        }
+    }
+}

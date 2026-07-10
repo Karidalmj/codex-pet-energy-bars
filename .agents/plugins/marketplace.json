@@ -1,0 +1,20 @@
+{
+  "name": "codex-pet-energy-bars",
+  "interface": {
+    "displayName": "Codex Pet Energy Bars"
+  },
+  "plugins": [
+    {
+      "name": "codex-pet-energy-bars",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-pet-energy-bars"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
