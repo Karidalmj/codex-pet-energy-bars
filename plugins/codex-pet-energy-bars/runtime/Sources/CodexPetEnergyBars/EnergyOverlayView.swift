@@ -16,7 +16,6 @@ final class EnergyOverlayView: NSView {
             width: petSize.width,
             height: petSize.height
         )
-        drawMood(level: snapshot.energyLevel, in: petRect)
         drawBar(
             title: "W",
             remaining: snapshot.weekly.remainingPercent,
@@ -33,18 +32,6 @@ final class EnergyOverlayView: NSView {
         )
     }
 
-    private func drawMood(level: EnergyLevel, in rect: NSRect) {
-        guard let glyph = level.moodGlyph, level != .energized else { return }
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: level == .steady ? 13 : 15, weight: .bold),
-            .foregroundColor: NSColor.white.withAlphaComponent(0.86),
-            .strokeColor: NSColor.black.withAlphaComponent(0.65),
-            .strokeWidth: -2.2
-        ]
-        let text = NSAttributedString(string: glyph, attributes: attributes)
-        text.draw(at: NSPoint(x: rect.maxX - text.size().width - 7, y: rect.maxY - 24))
-    }
-
     private func drawBar(title: String, remaining: Double, color: NSColor, column: Int, y: CGFloat) {
         let outerMargin: CGFloat = 1
         let gap: CGFloat = 5
@@ -52,13 +39,6 @@ final class EnergyOverlayView: NSView {
         let x = outerMargin + CGFloat(column) * (columnWidth + gap)
         let titleRect = NSRect(x: x, y: y + 12, width: columnWidth, height: 11)
         let barRect = NSRect(x: x, y: y + 1, width: columnWidth, height: 9)
-
-        let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.5)
-        shadow.shadowBlurRadius = 2
-        shadow.shadowOffset = NSSize(width: 0, height: -1)
-        NSGraphicsContext.saveGraphicsState()
-        shadow.set()
 
         NSColor.black.withAlphaComponent(0.72).setFill()
         NSBezierPath(roundedRect: barRect, xRadius: 3.5, yRadius: 3.5).fill()
@@ -70,8 +50,6 @@ final class EnergyOverlayView: NSView {
             color.setFill()
             NSBezierPath(roundedRect: NSRect(x: inner.minX, y: inner.minY, width: fillWidth, height: inner.height), xRadius: 2, yRadius: 2).fill()
         }
-        NSGraphicsContext.restoreGraphicsState()
-
         let titleAttributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 8, weight: .bold),
             .foregroundColor: color,

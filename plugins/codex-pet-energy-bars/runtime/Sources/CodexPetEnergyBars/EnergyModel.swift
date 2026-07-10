@@ -59,16 +59,6 @@ enum EnergyLevel: Int, CaseIterable, Codable {
         }
     }
 
-    var moodGlyph: String? {
-        switch self {
-        case .energized: "⚡"
-        case .steady: "•"
-        case .tired: "z"
-        case .drained: "zz"
-        case .exhausted: "zzz"
-        }
-    }
-
 }
 
 enum QuotaParser {

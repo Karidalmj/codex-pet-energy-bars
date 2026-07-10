@@ -32,6 +32,24 @@ if let index = CommandLine.arguments.firstIndex(of: "--render-preview"),
     }
 }
 
+if CommandLine.arguments.contains("--restore-base-pet") {
+    do {
+        try EnergyPackManager().restoreBasePet()
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
+if let index = CommandLine.arguments.firstIndex(of: "--set-energy-level"),
+   CommandLine.arguments.indices.contains(index + 1),
+   let rawValue = Int(CommandLine.arguments[index + 1]),
+   let level = EnergyLevel(rawValue: rawValue) {
+    EnergyPackManager().apply(level: level)
+    exit(EXIT_SUCCESS)
+}
+
 let application = NSApplication.shared
 let delegate = OverlayController()
 application.delegate = delegate

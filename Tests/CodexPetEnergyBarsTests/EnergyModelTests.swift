@@ -59,4 +59,32 @@ final class EnergyModelTests: XCTestCase {
         )
         XCTAssertTrue(sameWindowWithClockJitter.isNotOlder(than: current))
     }
+
+    func testEnergyPackSwitchesSelectedPetAndRestoresBase() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let config = root.appendingPathComponent("config.toml")
+        let packDir = root.appendingPathComponent("packs/xiaoling", isDirectory: true)
+        try FileManager.default.createDirectory(at: packDir, withIntermediateDirectories: true)
+        try "selected-avatar-id = \"custom:xiaoling\"\n".write(to: config, atomically: true, encoding: .utf8)
+        try """
+        {"basePetID":"xiaoling","levels":{"1":"xiaoling-energy-1","2":"xiaoling-energy-2","3":"xiaoling-energy-3","4":"xiaoling-energy-4","5":"xiaoling-energy-5"}}
+        """.write(to: packDir.appendingPathComponent("pack.json"), atomically: true, encoding: .utf8)
+
+        let manager = EnergyPackManager(configURL: config, packsRoot: root.appendingPathComponent("packs"))
+        manager.apply(level: .drained)
+        XCTAssertTrue(try String(contentsOf: config).contains("custom:xiaoling-energy-2"))
+        try manager.restoreBasePet()
+        XCTAssertTrue(try String(contentsOf: config).contains("custom:xiaoling\""))
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    func testFindsDedicatedAvatarRendererProcess() {
+        let processes = """
+          100 /Applications/ChatGPT.app/Helpers/Codex (Renderer) --renderer-client-id=5
+          101 /Applications/ChatGPT.app/Helpers/Codex (Renderer) --renderer-client-id=6
+          102 /Applications/ChatGPT.app/Helpers/Codex (Renderer) --renderer-client-id=7
+        """
+        XCTAssertEqual(AvatarRendererReloader.avatarRendererPID(from: processes), 101)
+    }
 }

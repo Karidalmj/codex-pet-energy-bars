@@ -8,7 +8,11 @@ Codex app-server ── account/rateLimits/read ──► Quota model
 Codex global state ── pet anchor + visibility ───────┤
                                                      ▼
                                     transparent AppKit companion
-                                      W bar + 5H bar + mood veil
+                                           W bar + 5H bar
+                                                     │
+                                                     ▼
+                                      five-level pet energy pack
+                                  selected pet variant + renderer reload
 ```
 
 ## Quota source
@@ -23,8 +27,14 @@ Codex persists the open state and pet anchor in `~/.codex/.codex-global-state.js
 
 ## Rendering
 
-The companion window is borderless, non-activating, always above normal windows, and ignores mouse input. The bottom of the window aligns with the pet; its extra height grows upward to make room for the two bars. Sleep glyphs provide five universal moods without drawing a rectangular veil or shadow behind the pet.
+The companion window is borderless, non-activating, always above normal windows, and ignores mouse input. The bottom of the window aligns with the pet; its extra height grows upward to make room for the two bars. It draws no mood glyph, pet veil, or shadow.
+
+## Animated energy packs
+
+An energy pack maps levels 1–5 to five complete Codex v2 pet variants. Each variant preserves all standard rows and look directions while replacing the default six-frame loop with a level-specific body animation. The original pet directory is never overwritten.
+
+When the accepted 5H snapshot crosses a threshold, the manager updates `selected-avatar-id` to the matching installed variant. Codex currently caches custom pet assets in a dedicated avatar renderer, so the companion terminates only that renderer process; the Codex main process recreates it immediately with the selected animation. Threshold changes are infrequent, and no task or main window is restarted.
 
 ## Distribution
 
-The repository is both a Swift package and a Codex plugin marketplace. The Codex plugin contributes a management skill, a trusted `SessionStart` hook, and the complete runtime source. Keeping the runtime inside the plugin makes cached GitHub Marketplace installs self-contained. The runtime installer builds the native executable, creates a user LaunchAgent, and starts the companion.
+The repository is both a Swift package and a Codex plugin marketplace. The Codex plugin contributes a management skill, a trusted `SessionStart` hook, the complete runtime source, and bundled energy packs. Keeping everything inside the plugin makes cached GitHub Marketplace installs self-contained. The runtime installer builds the native executable, installs available pet variants, creates a user LaunchAgent, and starts the companion.

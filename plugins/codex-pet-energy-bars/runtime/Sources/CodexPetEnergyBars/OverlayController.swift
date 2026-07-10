@@ -3,6 +3,7 @@ import Foundation
 
 final class OverlayController: NSObject, NSApplicationDelegate {
     private let stateReader = CodexStateReader()
+    private let energyPackManager = EnergyPackManager()
     private var panel: NSPanel!
     private var overlayView: EnergyOverlayView!
     private var quotaTimer: Timer?
@@ -99,6 +100,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
                     }
                     self?.lastSnapshot = snapshot
                     self?.overlayView.snapshot = snapshot
+                    self?.energyPackManager.apply(level: snapshot.energyLevel)
                 }
             } catch {
                 fputs("codex-pet-energy-bars: \(error.localizedDescription)\n", stderr)

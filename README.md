@@ -6,9 +6,9 @@ The companion places two small, click-through bars above the pet:
 
 - **W** — remaining weekly quota, in purple.
 - **5H** — remaining five-hour quota, in orange.
-- **Five moods** — the pet becomes increasingly muted and sleepy as the 5H balance falls.
+- **Five animated energy states** — the pet's own pose, face, ears, tail, and movement change as the 5H balance falls.
 
-It uses the authenticated Codex app-server on your Mac. **No `OPENAI_API_KEY` is needed**, no credentials are stored, and Codex application files and pet spritesheets are never modified.
+It uses the authenticated Codex app-server on your Mac. **No `OPENAI_API_KEY` is needed**, no credentials are stored, and the Codex application bundle is never modified. The bundled Xiaoling pack installs five separate validated pet variants while leaving the original `xiaoling` pet untouched.
 
 ![Five energy states demonstrated with 小灵](docs/xiaoling-energy-states.png)
 
@@ -16,11 +16,13 @@ It uses the authenticated Codex app-server on your Mac. **No `OPENAI_API_KEY` is
 
 | 5H remaining | State | Pet treatment |
 |---:|---|---|
-| 80–100% | Energized | Clear, full energy |
-| 60–79% | Steady | Tiny status mark |
-| 40–59% | Tired | `z` sleep mark |
-| 20–39% | Drained | `zz` sleep mark |
-| 0–19% | Exhausted | `zzz` sleep mark |
+| 80–100% | Energized | Perked ears, bright eyes, light bounce, lively tail |
+| 60–79% | Steady | Relaxed breathing, blink, gentle tail sway |
+| 40–59% | Tired | Half-lidded eyes, slumped shoulders, slower head and tail |
+| 20–39% | Drained | Drooped ears, low posture, heavy nodding loop |
+| 0–19% | Exhausted | Sits low, closes eyes, sinks into a brief doze |
+
+Every state is a coherent six-frame loop. There are no `zzz` marks, floating icons, shadows, or external mood overlays.
 
 ## Requirements
 
@@ -39,7 +41,7 @@ cd codex-pet-energy-bars
 ./scripts/install.sh
 ```
 
-Open or resume a Codex task after installation. The plugin startup hook keeps the local companion running. Moving or changing pets requires no reconfiguration; the overlay follows the active pet automatically.
+Open or resume a Codex task after installation. The plugin startup hook keeps the local companion running. The bars follow the active pet automatically. When Xiaoling is selected, the bundled energy pack switches among five validated v2 variants at the 5H thresholds.
 
 ## Install as a Codex marketplace
 
@@ -67,6 +69,12 @@ Read the current quota snapshot:
 ~/.local/share/codex-pet-energy-bars/bin/codex-pet-energy-bars --once
 ```
 
+Preview a specific installed energy level:
+
+```sh
+~/.local/share/codex-pet-energy-bars/bin/codex-pet-energy-bars --set-energy-level 1
+```
+
 Restart the overlay:
 
 ```sh
@@ -84,8 +92,10 @@ Uninstall the visual companion:
 - Reads only `account/rateLimits/read` from the local Codex app-server.
 - Reads the pet's bounds from `~/.codex/.codex-global-state.json`.
 - Draws in a separate transparent, mouse-pass-through window and follows pet movement at 30 Hz.
+- Changes only `selected-avatar-id` when an installed energy pack crosses a threshold, then reloads the dedicated pet renderer without restarting the Codex main application.
 - Makes no network request of its own and stores no quota history.
 - Does not patch, inject into, or modify the Codex application.
+- Keeps the base pet intact and restores it during uninstall.
 
 ## Develop and test
 
@@ -96,15 +106,19 @@ swift run codex-pet-energy-bars --mock-5h-used 85 --mock-week-used 45
 swift run codex-pet-energy-bars --render-preview /tmp/energy-states.png
 ```
 
-The mock mode is useful for visually checking each mood without consuming quota.
+The mock mode is useful for checking bar values without consuming quota. The included Xiaoling QA artifacts contain all five animated loops.
 
 ## Project layout
 
 - `plugins/codex-pet-energy-bars/runtime/` — self-contained native macOS companion and quota client
+- `plugins/codex-pet-energy-bars/energy-packs/` — installable five-level pet animation packs
+- `pet-energy-pack/xiaoling/qa/` — rendered previews, structural validations, and visual review
 - `Tests/` — energy thresholds, quota parsing, and overlay geometry tests
 - `plugins/` — Codex plugin, skill, and startup hook
 - `.agents/plugins/marketplace.json` — installable marketplace catalog
 - `scripts/` — install, launch, and uninstall helpers
+
+The W/5H bars work with any Codex pet. Animated body-state switching requires a matching energy pack; Xiaoling's pack is included, and `scripts/build-energy-pack.py` is the reference builder for adding another pet.
 
 ## License
 

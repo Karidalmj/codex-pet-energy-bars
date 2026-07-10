@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "schemaVersion": 1,
+  "basePetID": "xiaoling",
+  "energyLevels": 5,
+  "framesPerEnergyLoop": 6,
+  "spriteVersionNumber": 2,
+  "contactSheet": "energy-contact-sheet.png",
+  "previews": [
+    "previews/energy-1.gif",
+    "previews/energy-2.gif",
+    "previews/energy-3.gif",
+    "previews/energy-4.gif",
+    "previews/energy-5.gif"
+  ],
+  "validations": [
+    "validation-energy-1.json",
+    "validation-energy-2.json",
+    "validation-energy-3.json",
+    "validation-energy-4.json",
+    "validation-energy-5.json"
+  ],
+  "visualReview": "visual-review.json",
+  "package": "../../../plugins/codex-pet-energy-bars/energy-packs/xiaoling"
+}

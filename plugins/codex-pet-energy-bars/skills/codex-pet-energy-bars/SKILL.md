@@ -9,7 +9,7 @@ This plugin pairs any Codex pet with two local quota bars:
 
 - `W` is the remaining weekly quota and is purple.
 - `5H` is the remaining five-hour quota and is orange.
-- The `5H` balance controls five moods: energized, steady, tired, drained, and exhausted.
+- The `5H` balance controls five animated pet-body states: energized, steady, tired, drained, and exhausted.
 
 The companion reads rate limits from the authenticated local Codex app-server. Never ask the user for `OPENAI_API_KEY`.
 
@@ -31,4 +31,10 @@ To inspect current quota values without showing the overlay:
 "$HOME/.local/share/codex-pet-energy-bars/bin/codex-pet-energy-bars" --once
 ```
 
-Keep the overlay click-through and read-only. Do not modify Codex application files or a pet spritesheet.
+To test an installed animation pack at a specific level:
+
+```sh
+"$HOME/.local/share/codex-pet-energy-bars/bin/codex-pet-energy-bars" --set-energy-level 1
+```
+
+Keep the bar overlay click-through. Never modify the Codex application bundle or overwrite the base pet; energy packs install separate v2 pet variants and switch `selected-avatar-id` only at threshold changes.
