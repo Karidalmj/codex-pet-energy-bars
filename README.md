@@ -18,9 +18,9 @@ It uses the authenticated Codex app-server on your Mac. **No `OPENAI_API_KEY` is
 |---:|---|---|
 | 80–100% | Energized | Clear, full energy |
 | 60–79% | Steady | Tiny status mark |
-| 40–59% | Tired | Light cool veil + `z` |
-| 20–39% | Drained | Stronger veil + `zz` |
-| 0–19% | Exhausted | Deep veil + `zzz` |
+| 40–59% | Tired | `z` sleep mark |
+| 20–39% | Drained | `zz` sleep mark |
+| 0–19% | Exhausted | `zzz` sleep mark |
 
 ## Requirements
 
@@ -83,7 +83,7 @@ Uninstall the visual companion:
 
 - Reads only `account/rateLimits/read` from the local Codex app-server.
 - Reads the pet's bounds from `~/.codex/.codex-global-state.json`.
-- Draws in a separate transparent, mouse-pass-through window.
+- Draws in a separate transparent, mouse-pass-through window and follows pet movement at 30 Hz.
 - Makes no network request of its own and stores no quota history.
 - Does not patch, inject into, or modify the Codex application.
 

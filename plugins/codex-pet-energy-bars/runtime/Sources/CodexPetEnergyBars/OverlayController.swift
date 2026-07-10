@@ -8,6 +8,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
     private var quotaTimer: Timer?
     private var positionTimer: Timer?
     private var lastSnapshot: QuotaSnapshot?
+    private var isRefreshingQuota = false
     private let mockSnapshot: QuotaSnapshot?
 
     override init() {
@@ -58,10 +59,12 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         }
         refreshPosition()
 
-        positionTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        let trackingTimer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             self?.refreshPosition()
         }
-        quotaTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+        RunLoop.main.add(trackingTimer, forMode: .common)
+        positionTimer = trackingTimer
+        quotaTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             self?.refreshQuota()
         }
     }
@@ -84,16 +87,22 @@ final class OverlayController: NSObject, NSApplicationDelegate {
     }
 
     private func refreshQuota() {
-        guard mockSnapshot == nil else { return }
+        guard mockSnapshot == nil, !isRefreshingQuota else { return }
+        isRefreshingQuota = true
         DispatchQueue.global(qos: .utility).async { [weak self] in
             do {
                 let snapshot = try CodexAppServerClient().fetchRateLimits()
                 DispatchQueue.main.async {
+                    defer { self?.isRefreshingQuota = false }
+                    if let previous = self?.lastSnapshot, !snapshot.isNotOlder(than: previous) {
+                        return
+                    }
                     self?.lastSnapshot = snapshot
                     self?.overlayView.snapshot = snapshot
                 }
             } catch {
                 fputs("codex-pet-energy-bars: \(error.localizedDescription)\n", stderr)
+                DispatchQueue.main.async { self?.isRefreshingQuota = false }
             }
         }
     }

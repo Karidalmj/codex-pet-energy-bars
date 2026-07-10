@@ -18,6 +18,18 @@ struct QuotaSnapshot: Equatable, Codable {
     var energyLevel: EnergyLevel {
         EnergyLevel(remainingPercent: fiveHour.remainingPercent)
     }
+
+    func isNotOlder(than previous: QuotaSnapshot) -> Bool {
+        Self.isNotOlder(fiveHour.resetsAt, than: previous.fiveHour.resetsAt)
+            && Self.isNotOlder(weekly.resetsAt, than: previous.weekly.resetsAt)
+    }
+
+    private static func isNotOlder(_ candidate: TimeInterval?, than previous: TimeInterval?) -> Bool {
+        guard let candidate, let previous else { return true }
+        // The service can report the same reset boundary with a few seconds of
+        // jitter. Only reject a response when it is clearly from an older window.
+        return candidate + 60 >= previous
+    }
 }
 
 enum EnergyLevel: Int, CaseIterable, Codable {
@@ -57,15 +69,6 @@ enum EnergyLevel: Int, CaseIterable, Codable {
         }
     }
 
-    var veilOpacity: Double {
-        switch self {
-        case .energized: 0
-        case .steady: 0.035
-        case .tired: 0.09
-        case .drained: 0.16
-        case .exhausted: 0.25
-        }
-    }
 }
 
 enum QuotaParser {

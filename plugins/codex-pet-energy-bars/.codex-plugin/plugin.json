@@ -1,6 +1,6 @@
 {
   "name": "codex-pet-energy-bars",
-  "version": "0.1.0+codex.20260710160707",
+  "version": "0.1.0+codex.20260710162018",
   "description": "Adds weekly and five-hour quota energy bars above the Codex pet, with five low-energy moods.",
   "author": {
     "name": "Codex Pet Energy Bars contributors"

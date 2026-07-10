@@ -35,10 +35,14 @@ struct CodexStateReader {
             let bounds = root["electron-avatar-overlay-bounds"] as? [String: Any],
             let anchor = bounds["anchor"] as? [String: Any],
             let display = bounds["displayBounds"] as? [String: Any],
-            let x = Self.number(anchor["x"]),
-            let y = Self.number(anchor["y"]),
+            let storedAnchorX = Self.number(anchor["x"]),
+            let storedAnchorY = Self.number(anchor["y"]),
             let width = Self.number(anchor["width"]),
             let height = Self.number(anchor["height"]),
+            let storedWindowX = Self.number(bounds["x"]),
+            let storedWindowY = Self.number(bounds["y"]),
+            let storedWindowWidth = Self.number(bounds["width"]),
+            let storedWindowHeight = Self.number(bounds["height"]),
             let displayX = Self.number(display["x"]),
             let displayY = Self.number(display["y"]),
             let displayWidth = Self.number(display["width"]),
@@ -46,6 +50,14 @@ struct CodexStateReader {
         else {
             return PetOverlayState(isOpen: isOpen, anchor: nil)
         }
+        let liveOrigin = Self.livePetWindowOrigin(
+            size: NSSize(width: storedWindowWidth, height: storedWindowHeight),
+            nearest: NSPoint(x: storedWindowX, y: storedWindowY)
+        )
+        let liveWindowX = liveOrigin.map { Double($0.x) } ?? storedWindowX
+        let liveWindowY = liveOrigin.map { Double($0.y) } ?? storedWindowY
+        let x = storedAnchorX + liveWindowX - storedWindowX
+        let y = storedAnchorY + liveWindowY - storedWindowY
         return PetOverlayState(
             isOpen: isOpen,
             anchor: PetAnchor(
@@ -60,6 +72,31 @@ struct CodexStateReader {
         if let value = value as? NSNumber { return value.doubleValue }
         if let value = value as? String { return Double(value) }
         return nil
+    }
+
+    private static func livePetWindowOrigin(size: NSSize, nearest storedOrigin: NSPoint) -> NSPoint? {
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else {
+            return nil
+        }
+        let candidates: [NSPoint] = windows.compactMap { window in
+            let owner = window[kCGWindowOwnerName as String] as? String ?? ""
+            guard owner == "ChatGPT" || owner == "Codex" else { return nil }
+            guard let rawBounds = window[kCGWindowBounds as String] as? [String: Any] else { return nil }
+            guard
+                let x = number(rawBounds["X"]),
+                let y = number(rawBounds["Y"]),
+                let width = number(rawBounds["Width"]),
+                let height = number(rawBounds["Height"]),
+                abs(width - size.width) <= 3,
+                abs(height - size.height) <= 3
+            else { return nil }
+            return NSPoint(x: x, y: y)
+        }
+        return candidates.min { lhs, rhs in
+            let lhsDistance = pow(lhs.x - storedOrigin.x, 2) + pow(lhs.y - storedOrigin.y, 2)
+            let rhsDistance = pow(rhs.x - storedOrigin.x, 2) + pow(rhs.y - storedOrigin.y, 2)
+            return lhsDistance < rhsDistance
+        }
     }
 }
 

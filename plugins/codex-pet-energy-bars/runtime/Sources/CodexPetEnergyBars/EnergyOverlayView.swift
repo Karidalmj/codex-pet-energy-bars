@@ -18,14 +18,14 @@ final class EnergyOverlayView: NSView {
         )
         drawMood(level: snapshot.energyLevel, in: petRect)
         drawBar(
-            title: "W · 周额度",
+            title: "W",
             remaining: snapshot.weekly.remainingPercent,
             color: NSColor(calibratedRed: 0.55, green: 0.36, blue: 0.96, alpha: 1),
             column: 0,
             y: petRect.maxY + 2
         )
         drawBar(
-            title: "5H · 5小时",
+            title: "5H",
             remaining: snapshot.fiveHour.remainingPercent,
             color: NSColor(calibratedRed: 0.96, green: 0.49, blue: 0.08, alpha: 1),
             column: 1,
@@ -34,10 +34,6 @@ final class EnergyOverlayView: NSView {
     }
 
     private func drawMood(level: EnergyLevel, in rect: NSRect) {
-        if level.veilOpacity > 0 {
-            NSColor(calibratedRed: 0.18, green: 0.25, blue: 0.38, alpha: level.veilOpacity).setFill()
-            NSBezierPath(roundedRect: rect.insetBy(dx: 2, dy: 1), xRadius: 16, yRadius: 16).fill()
-        }
         guard let glyph = level.moodGlyph, level != .energized else { return }
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: level == .steady ? 13 : 15, weight: .bold),

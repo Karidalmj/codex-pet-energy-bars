@@ -37,4 +37,26 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(frame.width, 121)
         XCTAssertEqual(frame.height, 151)
     }
+
+    func testRejectsOlderRateLimitWindow() {
+        let current = QuotaSnapshot(
+            fiveHour: QuotaWindow(usedPercent: 40, windowDurationMins: 300, resetsAt: 200),
+            weekly: QuotaWindow(usedPercent: 60, windowDurationMins: 10080, resetsAt: 500),
+            fetchedAt: Date()
+        )
+        let stale = QuotaSnapshot(
+            fiveHour: QuotaWindow(usedPercent: 10, windowDurationMins: 300, resetsAt: 100),
+            weekly: QuotaWindow(usedPercent: 10, windowDurationMins: 10080, resetsAt: 400),
+            fetchedAt: Date()
+        )
+        XCTAssertFalse(stale.isNotOlder(than: current))
+        XCTAssertTrue(current.isNotOlder(than: stale))
+
+        let sameWindowWithClockJitter = QuotaSnapshot(
+            fiveHour: QuotaWindow(usedPercent: 41, windowDurationMins: 300, resetsAt: 199),
+            weekly: QuotaWindow(usedPercent: 61, windowDurationMins: 10080, resetsAt: 499),
+            fetchedAt: Date()
+        )
+        XCTAssertTrue(sameWindowWithClockJitter.isNotOlder(than: current))
+    }
 }

@@ -15,15 +15,15 @@ Codex global state ── pet anchor + visibility ───────┤
 
 The companion starts the locally installed `codex app-server`, completes its initialization handshake, then calls `account/rateLimits/read`. The shorter window is assigned to 5H and the longer window to W, avoiding a brittle dependency on primary/secondary naming.
 
-Quota is refreshed once per minute. Failure leaves the latest valid snapshot visible and writes a diagnostic message to the companion log.
+Quota is refreshed every ten seconds. Requests never overlap, and a response with an older reset window cannot replace a newer snapshot. Failure leaves the latest valid snapshot visible and writes a diagnostic message to the companion log.
 
 ## Position source
 
-Codex persists the open state and pet anchor in `~/.codex/.codex-global-state.json`. The companion checks that state twice per second, converts Electron top-left coordinates to AppKit bottom-left coordinates, then aligns its transparent window with the pet.
+Codex persists the open state and pet anchor in `~/.codex/.codex-global-state.json`. The companion checks that state at 30 Hz while visible, converts Electron top-left coordinates to AppKit bottom-left coordinates, then aligns its transparent window with the pet so dragging remains visually attached.
 
 ## Rendering
 
-The companion window is borderless, non-activating, always above normal windows, and ignores mouse input. The bottom of the window aligns with the pet; its extra height grows upward to make room for the two bars. A translucent cool veil and sleep glyph provide five universal moods without depending on a particular pet's art style.
+The companion window is borderless, non-activating, always above normal windows, and ignores mouse input. The bottom of the window aligns with the pet; its extra height grows upward to make room for the two bars. Sleep glyphs provide five universal moods without drawing a rectangular veil or shadow behind the pet.
 
 ## Distribution
 
