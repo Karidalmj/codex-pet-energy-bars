@@ -18,16 +18,18 @@ final class EnergyOverlayView: NSView {
         )
         drawMood(level: snapshot.energyLevel, in: petRect)
         drawBar(
-            label: "5H",
-            remaining: snapshot.fiveHour.remainingPercent,
-            color: NSColor(calibratedRed: 0.96, green: 0.49, blue: 0.08, alpha: 1),
-            y: petRect.maxY + 4
-        )
-        drawBar(
-            label: "W",
+            title: "W · 周额度",
             remaining: snapshot.weekly.remainingPercent,
             color: NSColor(calibratedRed: 0.55, green: 0.36, blue: 0.96, alpha: 1),
-            y: petRect.maxY + 27
+            column: 0,
+            y: petRect.maxY + 2
+        )
+        drawBar(
+            title: "5H · 5小时",
+            remaining: snapshot.fiveHour.remainingPercent,
+            color: NSColor(calibratedRed: 0.96, green: 0.49, blue: 0.08, alpha: 1),
+            column: 1,
+            y: petRect.maxY + 2
         )
     }
 
@@ -47,44 +49,47 @@ final class EnergyOverlayView: NSView {
         text.draw(at: NSPoint(x: rect.maxX - text.size().width - 7, y: rect.maxY - 24))
     }
 
-    private func drawBar(label: String, remaining: Double, color: NSColor, y: CGFloat) {
-        let labelWidth: CGFloat = label == "5H" ? 25 : 19
-        let labelRect = NSRect(x: 1, y: y, width: labelWidth, height: 18)
-        let barRect = NSRect(x: labelRect.maxX + 3, y: y + 2, width: bounds.width - labelRect.maxX - 5, height: 14)
+    private func drawBar(title: String, remaining: Double, color: NSColor, column: Int, y: CGFloat) {
+        let outerMargin: CGFloat = 1
+        let gap: CGFloat = 5
+        let columnWidth = (bounds.width - outerMargin * 2 - gap) / 2
+        let x = outerMargin + CGFloat(column) * (columnWidth + gap)
+        let titleRect = NSRect(x: x, y: y + 12, width: columnWidth, height: 11)
+        let barRect = NSRect(x: x, y: y + 1, width: columnWidth, height: 9)
 
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.5)
-        shadow.shadowBlurRadius = 3
+        shadow.shadowBlurRadius = 2
         shadow.shadowOffset = NSSize(width: 0, height: -1)
         NSGraphicsContext.saveGraphicsState()
         shadow.set()
 
         NSColor.black.withAlphaComponent(0.72).setFill()
-        NSBezierPath(roundedRect: barRect, xRadius: 5, yRadius: 5).fill()
-        let inner = barRect.insetBy(dx: 2, dy: 2)
+        NSBezierPath(roundedRect: barRect, xRadius: 3.5, yRadius: 3.5).fill()
+        let inner = barRect.insetBy(dx: 1.5, dy: 1.5)
         NSColor.white.withAlphaComponent(0.12).setFill()
-        NSBezierPath(roundedRect: inner, xRadius: 3, yRadius: 3).fill()
+        NSBezierPath(roundedRect: inner, xRadius: 2, yRadius: 2).fill()
         let fillWidth = inner.width * CGFloat(max(0, min(100, remaining)) / 100)
         if fillWidth > 0.5 {
             color.setFill()
-            NSBezierPath(roundedRect: NSRect(x: inner.minX, y: inner.minY, width: fillWidth, height: inner.height), xRadius: 3, yRadius: 3).fill()
+            NSBezierPath(roundedRect: NSRect(x: inner.minX, y: inner.minY, width: fillWidth, height: inner.height), xRadius: 2, yRadius: 2).fill()
         }
         NSGraphicsContext.restoreGraphicsState()
 
-        let labelAttributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: label == "5H" ? 11 : 12, weight: .heavy),
+        let titleAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 8, weight: .bold),
             .foregroundColor: color,
             .strokeColor: NSColor.black.withAlphaComponent(0.9),
-            .strokeWidth: -2.5
+            .strokeWidth: -2
         ]
-        NSAttributedString(string: label, attributes: labelAttributes).draw(in: labelRect)
+        NSAttributedString(string: title, attributes: titleAttributes).draw(in: titleRect)
 
         let percent = "\(Int(remaining.rounded()))%"
         let percentAttributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: 8, weight: .bold),
+            .font: NSFont.monospacedSystemFont(ofSize: 6.5, weight: .bold),
             .foregroundColor: NSColor.white.withAlphaComponent(0.92)
         ]
         let percentText = NSAttributedString(string: percent, attributes: percentAttributes)
-        percentText.draw(at: NSPoint(x: barRect.midX - percentText.size().width / 2, y: barRect.minY + 2))
+        percentText.draw(at: NSPoint(x: barRect.midX - percentText.size().width / 2, y: barRect.minY + 0.5))
     }
 }

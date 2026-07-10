@@ -32,9 +32,9 @@ final class EnergyModelTests: XCTestCase {
             displayX: 0, displayY: 0, displayWidth: 1470, displayHeight: 956
         )
         let frame = OverlayGeometry.panelFrame(for: anchor)
-        XCTAssertEqual(frame.origin.x, 1226)
+        XCTAssertEqual(frame.origin.x, 1232)
         XCTAssertEqual(frame.origin.y, 341)
-        XCTAssertEqual(frame.width, 133)
-        XCTAssertEqual(frame.height, 172)
+        XCTAssertEqual(frame.width, 121)
+        XCTAssertEqual(frame.height, 151)
     }
 }

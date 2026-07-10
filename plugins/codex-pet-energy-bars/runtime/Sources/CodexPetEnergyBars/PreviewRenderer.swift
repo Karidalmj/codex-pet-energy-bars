@@ -6,7 +6,7 @@ enum PreviewRenderer {
         let petURL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".codex/pets/xiaoling/spritesheet.webp")
         let spriteSheet = NSImage(contentsOf: petURL)
-        let cardSize = NSSize(width: 145, height: 205)
+        let cardSize = NSSize(width: 133, height: 184)
         let levels: [(Double, String)] = [
             (90, "Energized"), (70, "Steady"), (50, "Tired"),
             (30, "Drained"), (10, "Exhausted")
@@ -23,7 +23,7 @@ enum PreviewRenderer {
             NSColor(calibratedWhite: 0.12, alpha: 1).setFill()
             NSBezierPath(roundedRect: card, xRadius: 13, yRadius: 13).fill()
 
-            let petRect = NSRect(x: origin.x + 16, y: 24, width: 113, height: 123)
+            let petRect = NSRect(x: origin.x + 10, y: 24, width: 113, height: 123)
             if let spriteSheet {
                 let cellWidth = spriteSheet.size.width / 8
                 let cellHeight = spriteSheet.size.height / 11
@@ -34,7 +34,7 @@ enum PreviewRenderer {
                 NSBezierPath(ovalIn: petRect.insetBy(dx: 18, dy: 8)).fill()
             }
 
-            let view = EnergyOverlayView(frame: NSRect(x: 0, y: 0, width: 133, height: 172))
+            let view = EnergyOverlayView(frame: NSRect(x: 0, y: 0, width: 121, height: 151))
             view.petSize = NSSize(width: 113, height: 123)
             view.snapshot = QuotaSnapshot(
                 fiveHour: QuotaWindow(usedPercent: 100 - item.0, windowDurationMins: 300, resetsAt: nil),

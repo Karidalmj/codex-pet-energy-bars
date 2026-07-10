@@ -64,8 +64,8 @@ struct CodexStateReader {
 }
 
 enum OverlayGeometry {
-    static let sidePadding: CGFloat = 10
-    static let barsHeight: CGFloat = 49
+    static let sidePadding: CGFloat = 4
+    static let barsHeight: CGFloat = 28
 
     static func panelFrame(for anchor: PetAnchor) -> NSRect {
         let width = CGFloat(anchor.width) + sidePadding * 2
