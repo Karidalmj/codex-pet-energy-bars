@@ -15,6 +15,19 @@ func printColors(_ colors: EnergyColorConfiguration) throws {
     FileHandle.standardOutput.write(try colors.encodedData())
 }
 
+func printTodayTokens() throws {
+    let tokens = try DailyTokenUsageReader().read()
+    let data = try JSONSerialization.data(
+        withJSONObject: [
+            "display": UsageFooterFormatter.dailyTokensText(tokens),
+            "todayTokens": tokens
+        ],
+        options: [.prettyPrinted, .sortedKeys]
+    )
+    FileHandle.standardOutput.write(data)
+    FileHandle.standardOutput.write(Data("\n".utf8))
+}
+
 if let index = CommandLine.arguments.firstIndex(of: "--set-colors"),
    CommandLine.arguments.indices.contains(index + 2) {
     guard let colors = EnergyColorConfiguration(
@@ -47,6 +60,16 @@ if CommandLine.arguments.contains("--show-colors") {
 if CommandLine.arguments.contains("--once") {
     do {
         try printSnapshot()
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
+if CommandLine.arguments.contains("--today-tokens") {
+    do {
+        try printTodayTokens()
         exit(EXIT_SUCCESS)
     } catch {
         fputs("\(error.localizedDescription)\n", stderr)

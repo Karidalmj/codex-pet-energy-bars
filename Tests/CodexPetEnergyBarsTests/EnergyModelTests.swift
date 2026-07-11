@@ -2,15 +2,16 @@ import XCTest
 @testable import CodexPetEnergyBars
 
 final class EnergyModelTests: XCTestCase {
-    func testFiveEnergyBands() {
-        XCTAssertEqual(EnergyLevel(remainingPercent: 100), .energized)
-        XCTAssertEqual(EnergyLevel(remainingPercent: 80), .energized)
-        XCTAssertEqual(EnergyLevel(remainingPercent: 79.9), .steady)
-        XCTAssertEqual(EnergyLevel(remainingPercent: 60), .steady)
-        XCTAssertEqual(EnergyLevel(remainingPercent: 40), .tired)
-        XCTAssertEqual(EnergyLevel(remainingPercent: 20), .drained)
-        XCTAssertEqual(EnergyLevel(remainingPercent: 19.9), .exhausted)
-        XCTAssertEqual(EnergyLevel(remainingPercent: 0), .exhausted)
+    func testThreeEnergyBands() {
+        XCTAssertEqual(EnergyLevel(remainingPercent: 100), .lively)
+        XCTAssertEqual(EnergyLevel(remainingPercent: 70), .lively)
+        XCTAssertEqual(EnergyLevel(remainingPercent: 69.9), .drowsy)
+        XCTAssertEqual(EnergyLevel(remainingPercent: 30), .drowsy)
+        XCTAssertEqual(EnergyLevel(remainingPercent: 29.9), .sleepy)
+        XCTAssertEqual(EnergyLevel(remainingPercent: 0), .sleepy)
+        XCTAssertEqual(EnergyLevel(legacyRawValue: 5), .lively)
+        XCTAssertEqual(EnergyLevel(legacyRawValue: 3), .drowsy)
+        XCTAssertEqual(EnergyLevel(legacyRawValue: 1), .sleepy)
     }
 
     func testColorConfigurationNormalizesAndAppliesBothColors() throws {
@@ -52,7 +53,7 @@ final class EnergyModelTests: XCTestCase {
         let snapshot = try QuotaParser.snapshot(from: response, now: Date(timeIntervalSince1970: 10))
         XCTAssertEqual(snapshot.fiveHour.remainingPercent, 89)
         XCTAssertEqual(snapshot.weekly.remainingPercent, 39)
-        XCTAssertEqual(snapshot.energyLevel, .energized)
+        XCTAssertEqual(snapshot.energyLevel, .lively)
     }
 
     func testParserRejectsAnotherModelEvenWhenKeyedCodexBucketExists() {
@@ -113,9 +114,10 @@ final class EnergyModelTests: XCTestCase {
         )
         let frame = OverlayGeometry.panelFrame(for: anchor)
         XCTAssertEqual(frame.origin.x, 1232)
-        XCTAssertEqual(frame.origin.y, 341)
+        XCTAssertEqual(frame.origin.y, 324)
         XCTAssertEqual(frame.width, 121)
-        XCTAssertEqual(frame.height, 151)
+        XCTAssertEqual(frame.height, 168)
+        XCTAssertEqual(frame.minY + OverlayGeometry.footerHeight, 341)
     }
 
     func testOverlayGeometryFollowsEveryPetMovementDelta() {
@@ -133,6 +135,98 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(movedFrame.origin.x - firstFrame.origin.x, 17)
         XCTAssertEqual(movedFrame.origin.y - firstFrame.origin.y, -11)
         XCTAssertEqual(OverlayController.petTrackingFramesPerSecond, 60)
+    }
+
+    func testUsageFooterFormatsMillionsAndLocalResetTime() throws {
+        XCTAssertEqual(UsageFooterFormatter.dailyTokensText(1_234_567), "Today 1.23M")
+        XCTAssertEqual(UsageFooterFormatter.dailyTokensText(423_545_334), "Today 423.55M")
+        XCTAssertEqual(UsageFooterFormatter.dailyTokensText(nil), "Today —")
+
+        let timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 8 * 60 * 60))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let reset = try XCTUnwrap(calendar.date(from: DateComponents(
+            year: 2026,
+            month: 7,
+            day: 11,
+            hour: 15,
+            minute: 45
+        )))
+        XCTAssertEqual(
+            UsageFooterFormatter.fiveHourResetText(
+                reset.timeIntervalSince1970,
+                timeZone: timeZone
+            ),
+            "5H 15:45"
+        )
+        XCTAssertEqual(UsageFooterFormatter.fiveHourResetText(nil), "5H —")
+    }
+
+    func testDailyTokenReaderMatchesWidgetAggregationAndReadsAppendsIncrementally() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sessions = root.appendingPathComponent("sessions", isDirectory: true)
+        let archived = root.appendingPathComponent("archived_sessions", isDirectory: true)
+        try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: archived, withIntermediateDirectories: true)
+        let file = sessions.appendingPathComponent("rollout-session.jsonl")
+        let firstToday = tokenLine(
+            timestamp: "2026-07-10T16:01:00.000Z",
+            total: 150,
+            last: 50
+        )
+        let initial = [
+            tokenLine(timestamp: "2026-07-10T15:59:00.000Z", total: 100, last: 100),
+            firstToday,
+            #"{"timestamp":"2026-07-10T16:03:00.000Z","type":"event_msg","payload":{"type":"user_message"}}"#,
+            tokenLine(timestamp: "2026-07-10T16:04:00.000Z", total: 220, last: 70),
+            tokenLine(timestamp: "2026-07-11T05:00:00.000Z", total: 1_219, last: 999)
+        ].joined(separator: "\n") + "\n"
+        try Data(initial.utf8).write(to: file)
+        try Data((firstToday + "\n").utf8).write(
+            to: archived.appendingPathComponent("rollout-duplicate.jsonl")
+        )
+
+        let timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 8 * 60 * 60))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-07-11T04:00:00Z"))
+        let reader = DailyTokenUsageReader(
+            sessionsRoot: sessions,
+            archivedSessionsRoot: archived,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(try reader.read(at: now), 120)
+
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        _ = try handle.seekToEnd()
+        try handle.write(contentsOf: Data((
+            tokenLine(timestamp: "2026-07-11T04:01:00.000Z", total: 250, last: 30) + "\n"
+        ).utf8))
+        let later = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-07-11T04:02:00Z"))
+        XCTAssertEqual(try reader.read(at: later), 150)
+    }
+
+    func testDailyTokenReaderUsesLastRequestForFirstEventSeenToday() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("rollout-new-session.jsonl")
+        try Data((
+            tokenLine(timestamp: "2026-07-10T16:01:00.000Z", total: 5_000, last: 90) + "\n"
+        ).utf8).write(to: file)
+
+        let timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 8 * 60 * 60))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-07-11T04:00:00Z"))
+        let reader = DailyTokenUsageReader(sessionsRoot: root, calendar: calendar)
+
+        XCTAssertEqual(try reader.read(at: now), 90)
     }
 
     func testQuotaSnapshotExpiresInsteadOfPresentingStaleValuesAsCurrent() {
@@ -213,14 +307,68 @@ final class EnergyModelTests: XCTestCase {
             stateRoot: root.appendingPathComponent("state"),
             reloadAvatar: { reloads += 1 }
         )
-        manager.apply(level: .drained)
+        manager.apply(level: .drowsy)
 
         XCTAssertTrue(try String(contentsOf: config).contains("custom:sample-pet\""))
         XCTAssertEqual(try Data(contentsOf: petDir.appendingPathComponent("spritesheet.webp")), Data("drained-state".utf8))
         XCTAssertEqual(reloads, 1)
 
-        manager.apply(level: .drained)
+        manager.apply(level: .drowsy)
         XCTAssertEqual(reloads, 1, "The same level must not rewrite or reload the pet every refresh")
+
+        try Data("updated-drowsy-state".utf8).write(
+            to: sourceDir.appendingPathComponent("spritesheet.webp"),
+            options: .atomic
+        )
+        manager.apply(level: .drowsy)
+        XCTAssertEqual(
+            try Data(contentsOf: petDir.appendingPathComponent("spritesheet.webp")),
+            Data("updated-drowsy-state".utf8)
+        )
+        XCTAssertEqual(reloads, 2, "A replaced asset must reload even when its level number is unchanged")
+    }
+
+    func testThreeStateRuntimeMapsAnOlderFiveLevelPackToFiveThreeOne() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let config = root.appendingPathComponent("config.toml")
+        let packDir = root.appendingPathComponent("packs/sample-pet", isDirectory: true)
+        let levelsDir = packDir.appendingPathComponent("levels", isDirectory: true)
+        let petDir = root.appendingPathComponent("pets/sample-pet", isDirectory: true)
+        try FileManager.default.createDirectory(at: levelsDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: petDir, withIntermediateDirectories: true)
+        try "selected-avatar-id = \"custom:sample-pet\"\n".write(
+            to: config,
+            atomically: true,
+            encoding: .utf8
+        )
+        try """
+        {"schemaVersion":2,"petID":"sample-pet","levels":{"1":"levels/1.webp","2":"levels/2.webp","3":"levels/3.webp","4":"levels/4.webp","5":"levels/5.webp"}}
+        """.write(to: packDir.appendingPathComponent("pack.json"), atomically: true, encoding: .utf8)
+        for level in 1...5 {
+            try Data("level-\(level)".utf8).write(
+                to: packDir.appendingPathComponent("levels/\(level).webp"),
+                options: .atomic
+            )
+        }
+
+        var reloads = 0
+        let manager = EnergyPackManager(
+            configURL: config,
+            packsRoot: root.appendingPathComponent("packs"),
+            petsRoot: root.appendingPathComponent("pets"),
+            stateRoot: root.appendingPathComponent("state"),
+            reloadAvatar: { reloads += 1 }
+        )
+
+        manager.apply(level: .lively)
+        XCTAssertEqual(try Data(contentsOf: petDir.appendingPathComponent("spritesheet.webp")), Data("level-5".utf8))
+        manager.apply(level: .drowsy)
+        XCTAssertEqual(try Data(contentsOf: petDir.appendingPathComponent("spritesheet.webp")), Data("level-3".utf8))
+        manager.apply(level: .sleepy)
+        XCTAssertEqual(try Data(contentsOf: petDir.appendingPathComponent("spritesheet.webp")), Data("level-1".utf8))
+        XCTAssertEqual(reloads, 3)
     }
 
     func testEnergyPackMigratesLegacySelectionIntoSinglePet() throws {
@@ -229,11 +377,11 @@ final class EnergyModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let config = root.appendingPathComponent("config.toml")
         let packDir = root.appendingPathComponent("packs/sample-pet", isDirectory: true)
-        let sourceDir = packDir.appendingPathComponent("levels/4", isDirectory: true)
+        let sourceDir = packDir.appendingPathComponent("levels/3", isDirectory: true)
         try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
         try "selected-avatar-id = \"custom:sample-pet-energy-4\"\n".write(to: config, atomically: true, encoding: .utf8)
         try """
-        {"schemaVersion":2,"petID":"sample-pet","levels":{"4":"levels/4/spritesheet.webp"},"legacyPetIDs":{"4":"sample-pet-energy-4"}}
+        {"schemaVersion":2,"petID":"sample-pet","levels":{"3":"levels/3/spritesheet.webp"},"legacyPetIDs":{"4":"sample-pet-energy-4"}}
         """.write(to: packDir.appendingPathComponent("pack.json"), atomically: true, encoding: .utf8)
         try Data("steady-state".utf8).write(to: sourceDir.appendingPathComponent("spritesheet.webp"))
 
@@ -268,7 +416,7 @@ final class EnergyModelTests: XCTestCase {
         """.write(to: packDir.appendingPathComponent("pack.json"), atomically: true, encoding: .utf8)
 
         let manager = EnergyPackManager(configURL: config, packsRoot: root.appendingPathComponent("packs"))
-        manager.apply(level: .drained)
+        manager.apply(level: .drowsy)
         XCTAssertTrue(try String(contentsOf: config).contains("custom:sample-pet-energy-2"))
         try manager.restoreBasePet()
         XCTAssertTrue(try String(contentsOf: config).contains("custom:sample-pet\""))
@@ -281,5 +429,11 @@ final class EnergyModelTests: XCTestCase {
           102 /Applications/ChatGPT.app/Helpers/Codex (Renderer) --renderer-client-id=7
         """
         XCTAssertEqual(AvatarRendererReloader.avatarRendererPID(from: processes), 101)
+    }
+
+    private func tokenLine(timestamp: String, total: Int64, last: Int64) -> String {
+        """
+        {"timestamp":"\(timestamp)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":\(total)},"last_token_usage":{"total_tokens":\(last)}}}}
+        """
     }
 }

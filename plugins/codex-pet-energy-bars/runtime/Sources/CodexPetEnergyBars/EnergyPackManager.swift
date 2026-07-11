@@ -117,8 +117,8 @@ final class EnergyPackManager {
               selectedID != pack.manifest.petID else { return }
 
         if let entry = pack.manifest.legacyPetIDs.first(where: { $0.value == selectedID }),
-           let rawValue = Int(entry.key),
-           let level = EnergyLevel(rawValue: rawValue) {
+           let rawValue = Int(entry.key) {
+            let level = EnergyLevel(legacyRawValue: rawValue)
             try applySinglePet(pack: pack, selectedID: selectedID, level: level)
         } else {
             try setSelectedPetID(pack.manifest.petID)
@@ -135,7 +135,7 @@ final class EnergyPackManager {
     }
 
     private func applySinglePet(pack: LocatedEnergyPack, selectedID: String, level: EnergyLevel) throws {
-        let levelKey = String(level.rawValue)
+        let levelKey = assetLevelKey(for: level, in: pack.manifest)
         guard let relativeAssetPath = pack.manifest.levels[levelKey] else {
             throw QuotaError.invalidResponse("Energy pack has no level \(levelKey) asset")
         }
@@ -148,13 +148,14 @@ final class EnergyPackManager {
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         var needsReload = false
-        if activeLevel != levelKey || !FileManager.default.fileExists(atPath: destinationURL.path) {
-            guard FileManager.default.fileExists(atPath: sourceURL.path) else {
-                throw QuotaError.invalidResponse("Missing energy asset at \(sourceURL.path)")
-            }
+        guard FileManager.default.fileExists(atPath: sourceURL.path) else {
+            throw QuotaError.invalidResponse("Missing energy asset at \(sourceURL.path)")
+        }
+        let sourceData = try Data(contentsOf: sourceURL, options: .mappedIfSafe)
+        let installedData = try? Data(contentsOf: destinationURL, options: .mappedIfSafe)
+        if activeLevel != levelKey || installedData != sourceData {
             try FileManager.default.createDirectory(at: petDirectory, withIntermediateDirectories: true)
-            let data = try Data(contentsOf: sourceURL, options: .mappedIfSafe)
-            try data.write(to: destinationURL, options: .atomic)
+            try sourceData.write(to: destinationURL, options: .atomic)
             try FileManager.default.createDirectory(at: stateRoot, withIntermediateDirectories: true)
             try levelKey.write(to: stateURL, atomically: true, encoding: .utf8)
             needsReload = true
@@ -171,11 +172,25 @@ final class EnergyPackManager {
     }
 
     private func applyLegacyVariant(pack: LocatedEnergyPack, selectedID: String, level: EnergyLevel) throws {
-        guard let targetID = pack.manifest.levels[String(level.rawValue)] else { return }
+        let levelKey = assetLevelKey(for: level, in: pack.manifest)
+        guard let targetID = pack.manifest.levels[levelKey] else { return }
         if selectedID != targetID {
             try setSelectedPetID(targetID)
             reloadAvatar()
         }
+    }
+
+    private func assetLevelKey(for level: EnergyLevel, in manifest: EnergyPackManifest) -> String {
+        // Older private packs used five levels. Keep them usable while the
+        // public runtime moves to three clearly distinguishable states.
+        if manifest.levels["5"] != nil {
+            switch level {
+            case .lively: return "5"
+            case .drowsy: return "3"
+            case .sleepy: return "1"
+            }
+        }
+        return String(level.rawValue)
     }
 
     private func manifests() throws -> [LocatedEnergyPack] {

@@ -2,6 +2,7 @@ import AppKit
 
 final class EnergyOverlayView: NSView {
     var snapshot: QuotaSnapshot? { didSet { needsDisplay = true } }
+    var dailyTokens: Int64? { didSet { needsDisplay = true } }
     var petSize = NSSize(width: 113, height: 123) { didSet { needsDisplay = true } }
     var colorConfiguration = EnergyColorConfiguration.load() { didSet { needsDisplay = true } }
 
@@ -12,10 +13,11 @@ final class EnergyOverlayView: NSView {
 
         let petRect = NSRect(
             x: OverlayGeometry.sidePadding,
-            y: 0,
+            y: OverlayGeometry.footerHeight,
             width: petSize.width,
             height: petSize.height
         )
+        drawFooter()
         drawBar(
             title: "W",
             remaining: snapshot?.weekly.remainingPercent,
@@ -30,6 +32,56 @@ final class EnergyOverlayView: NSView {
             column: 1,
             y: petRect.maxY + 2
         )
+    }
+
+    private func drawFooter() {
+        let outerMargin: CGFloat = 2
+        let gap: CGFloat = 5
+        let columnWidth = (bounds.width - outerMargin * 2 - gap) / 2
+        let leftRect = NSRect(
+            x: outerMargin,
+            y: 3,
+            width: columnWidth,
+            height: OverlayGeometry.footerHeight - 4
+        )
+        let rightRect = NSRect(
+            x: outerMargin + columnWidth + gap,
+            y: 3,
+            width: columnWidth,
+            height: OverlayGeometry.footerHeight - 4
+        )
+
+        drawFooterText(
+            UsageFooterFormatter.dailyTokensText(dailyTokens),
+            color: colorConfiguration.weeklyColor,
+            alignment: .left,
+            in: leftRect
+        )
+        drawFooterText(
+            UsageFooterFormatter.fiveHourResetText(snapshot?.fiveHour.resetsAt),
+            color: colorConfiguration.fiveHourColor,
+            alignment: .right,
+            in: rightRect
+        )
+    }
+
+    private func drawFooterText(
+        _ text: String,
+        color: NSColor,
+        alignment: NSTextAlignment,
+        in rect: NSRect
+    ) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = alignment
+        paragraph.lineBreakMode = .byClipping
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedSystemFont(ofSize: 6.5, weight: .bold),
+            .foregroundColor: color,
+            .strokeColor: NSColor.black.withAlphaComponent(0.9),
+            .strokeWidth: -1.8,
+            .paragraphStyle: paragraph
+        ]
+        NSAttributedString(string: text, attributes: attributes).draw(in: rect)
     }
 
     private func drawBar(title: String, remaining: Double?, color: NSColor, column: Int, y: CGFloat) {

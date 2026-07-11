@@ -18,7 +18,13 @@ enum PreviewRenderer {
             NSColor(calibratedWhite: 0.12, alpha: 1).setFill()
             NSBezierPath(roundedRect: card, xRadius: 13, yRadius: 13).fill()
 
-            let petRect = NSRect(x: origin.x + 10, y: 24, width: 113, height: 123)
+            let overlayOrigin = NSPoint(x: origin.x + 6, y: 6)
+            let petRect = NSRect(
+                x: origin.x + 10,
+                y: overlayOrigin.y + OverlayGeometry.footerHeight,
+                width: 113,
+                height: 123
+            )
             if let spriteSheet {
                 let cellWidth = spriteSheet.size.width / 8
                 let cellHeight = spriteSheet.size.height / 11
@@ -29,10 +35,22 @@ enum PreviewRenderer {
                 NSBezierPath(ovalIn: petRect.insetBy(dx: 18, dy: 8)).fill()
             }
 
-            let view = EnergyOverlayView(frame: NSRect(x: 0, y: 0, width: 121, height: 151))
+            let view = EnergyOverlayView(
+                frame: NSRect(
+                    x: 0,
+                    y: 0,
+                    width: 121,
+                    height: 123 + OverlayGeometry.barsHeight + OverlayGeometry.footerHeight
+                )
+            )
             view.petSize = NSSize(width: 113, height: 123)
+            view.dailyTokens = 423_550_000
             view.snapshot = QuotaSnapshot(
-                fiveHour: QuotaWindow(usedPercent: 100 - remaining, windowDurationMins: 300, resetsAt: nil),
+                fiveHour: QuotaWindow(
+                    usedPercent: 100 - remaining,
+                    windowDurationMins: 300,
+                    resetsAt: Date().addingTimeInterval(2 * 60 * 60).timeIntervalSince1970
+                ),
                 weekly: QuotaWindow(usedPercent: 37, windowDurationMins: 10080, resetsAt: nil),
                 fetchedAt: Date()
             )
@@ -40,15 +58,9 @@ enum PreviewRenderer {
                 view.cacheDisplay(in: view.bounds, to: rep)
                 let overlay = NSImage(size: view.bounds.size)
                 overlay.addRepresentation(rep)
-                overlay.draw(at: NSPoint(x: origin.x + 6, y: 24), from: .zero, operation: .sourceOver, fraction: 1)
+                overlay.draw(at: overlayOrigin, from: .zero, operation: .sourceOver, fraction: 1)
             }
 
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-                .foregroundColor: NSColor.white.withAlphaComponent(0.82)
-            ]
-            let name = NSAttributedString(string: "5H \(Int(remaining))%", attributes: attributes)
-            name.draw(at: NSPoint(x: origin.x + (cardSize.width - name.size().width) / 2, y: 8))
         }
         canvas.unlockFocus()
 

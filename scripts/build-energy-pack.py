@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build one v2 pet energy collection with five quota-driven atlas states."""
+"""Build one v2 pet energy collection with three quota-driven atlas states."""
 
 from __future__ import annotations
 
@@ -13,6 +13,12 @@ CELL_W = 192
 CELL_H = 208
 ATLAS_SIZE = (1536, 2288)
 FRAME_COUNT = 6
+CONTACT_LABEL_WIDTH = 130
+STATE_LABELS = {
+    3: "Lively\n70-100%",
+    2: "Drowsy\n30-69%",
+    1: "Sleepy\n0-29%",
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -25,7 +31,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--display-name")
     parser.add_argument(
         "--description",
-        default="A private local pet with five quota-driven energy states.",
+        default="A private local pet with three quota-driven energy states.",
     )
     return parser.parse_args()
 
@@ -76,11 +82,15 @@ def main() -> None:
     args.qa_root.mkdir(parents=True, exist_ok=True)
     level_assets: dict[str, str] = {}
     legacy_pet_ids: dict[str, str] = {}
-    contact = Image.new("RGBA", (FRAME_COUNT * 96 + 100, 5 * 104), (24, 24, 28, 255))
+    contact = Image.new(
+        "RGBA",
+        (FRAME_COUNT * 96 + CONTACT_LABEL_WIDTH, 3 * 104),
+        (24, 24, 28, 255),
+    )
     draw = ImageDraw.Draw(contact)
     font = ImageFont.load_default()
 
-    for row, level in enumerate(range(5, 0, -1)):
+    for row, level in enumerate(range(3, 0, -1)):
         frames = load_frames(args.frames_root, level)
         level_assets[str(level)] = f"levels/{level}/spritesheet.webp"
         legacy_pet_ids[str(level)] = f"{args.base_pet_id}-energy-{level}"
@@ -93,20 +103,26 @@ def main() -> None:
         save_preview(frames, args.qa_root / "previews" / f"energy-{level}.gif")
 
         y = row * 104
-        draw.text((8, y + 45), f"Energy {level}", fill=(255, 255, 255, 255), font=font)
+        draw.multiline_text(
+            (8, y + 37),
+            STATE_LABELS[level],
+            fill=(255, 255, 255, 255),
+            font=font,
+            spacing=3,
+        )
         for index, frame in enumerate(frames):
             thumb = frame.resize((96, 104), Image.Resampling.LANCZOS)
-            contact.alpha_composite(thumb, (100 + index * 96, y))
+            contact.alpha_composite(thumb, (CONTACT_LABEL_WIDTH + index * 96, y))
 
     manifest = {
         "schemaVersion": 2,
         "petID": args.base_pet_id,
         "petManifest": "pet.json",
         "spritesheetPath": "spritesheet.webp",
-        "defaultLevel": 5,
+        "defaultLevel": 3,
         "levels": level_assets,
         "legacyPetIDs": legacy_pet_ids,
-        "thresholds": {"5": "80-100", "4": "60-79", "3": "40-59", "2": "20-39", "1": "0-19"},
+        "thresholds": {"3": "70-100", "2": "30-69", "1": "0-29"},
     }
     (args.output_root / "pack.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

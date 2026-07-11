@@ -35,29 +35,31 @@ struct QuotaSnapshot: Equatable, Codable {
 }
 
 enum EnergyLevel: Int, CaseIterable, Codable {
-    case exhausted = 1
-    case drained = 2
-    case tired = 3
-    case steady = 4
-    case energized = 5
+    case sleepy = 1
+    case drowsy = 2
+    case lively = 3
 
     init(remainingPercent: Double) {
         switch remainingPercent {
-        case 80...: self = .energized
-        case 60..<80: self = .steady
-        case 40..<60: self = .tired
-        case 20..<40: self = .drained
-        default: self = .exhausted
+        case 70...: self = .lively
+        case 30..<70: self = .drowsy
+        default: self = .sleepy
+        }
+    }
+
+    init(legacyRawValue: Int) {
+        switch legacyRawValue {
+        case 4...: self = .lively
+        case 2...3: self = .drowsy
+        default: self = .sleepy
         }
     }
 
     var name: String {
         switch self {
-        case .energized: "Energized"
-        case .steady: "Steady"
-        case .tired: "Tired"
-        case .drained: "Drained"
-        case .exhausted: "Exhausted"
+        case .lively: "Lively"
+        case .drowsy: "Drowsy"
+        case .sleepy: "Sleepy"
         }
     }
 

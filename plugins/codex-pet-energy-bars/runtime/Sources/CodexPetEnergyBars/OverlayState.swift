@@ -103,15 +103,17 @@ struct CodexStateReader {
 enum OverlayGeometry {
     static let sidePadding: CGFloat = 4
     static let barsHeight: CGFloat = 28
+    static let footerHeight: CGFloat = 17
 
     static func panelFrame(for anchor: PetAnchor) -> NSRect {
         let width = CGFloat(anchor.width) + sidePadding * 2
-        let height = CGFloat(anchor.height) + barsHeight
+        let height = CGFloat(anchor.height) + barsHeight + footerHeight
         let x = CGFloat(anchor.x) - sidePadding
 
         // Electron stores screen coordinates from the top-left. AppKit stores them
-        // from the bottom-left, so preserve the pet's lower edge and grow upward.
+        // from the bottom-left. Keep the pet itself aligned while reserving a
+        // compact strip below its feet and growing the quota bars upward.
         let petBottom = CGFloat(anchor.displayY + anchor.displayHeight - anchor.y - anchor.height)
-        return NSRect(x: x, y: petBottom, width: width, height: height)
+        return NSRect(x: x, y: petBottom - footerHeight, width: width, height: height)
     }
 }
