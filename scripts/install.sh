@@ -17,6 +17,13 @@ if [[ -z "$CODEX" ]]; then
   exit 1
 fi
 
+COLOR_CONFIGURATOR="$ROOT/plugins/codex-pet-energy-bars/scripts/configure-colors.sh"
+if [[ -t 0 && -t 1 ]]; then
+  "$COLOR_CONFIGURATOR" --prompt
+else
+  "$COLOR_CONFIGURATOR"
+fi
+
 "$ROOT/scripts/install-runtime-macos.sh"
 "$CODEX" plugin marketplace add "$ROOT" >/dev/null 2>&1 || true
 "$CODEX" plugin add "codex-pet-energy-bars@codex-pet-energy-bars" --json >/dev/null 2>&1 || true

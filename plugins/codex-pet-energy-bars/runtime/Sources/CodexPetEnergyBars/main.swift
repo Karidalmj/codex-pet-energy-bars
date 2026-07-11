@@ -11,9 +11,65 @@ func printSnapshot() throws {
     FileHandle.standardOutput.write(Data("\n".utf8))
 }
 
+func printColors(_ colors: EnergyColorConfiguration) throws {
+    FileHandle.standardOutput.write(try colors.encodedData())
+}
+
+func printTodayTokens() throws {
+    let tokens = try DailyTokenUsageReader().read()
+    let data = try JSONSerialization.data(
+        withJSONObject: [
+            "display": UsageFooterFormatter.dailyTokensText(tokens),
+            "todayTokens": tokens
+        ],
+        options: [.prettyPrinted, .sortedKeys]
+    )
+    FileHandle.standardOutput.write(data)
+    FileHandle.standardOutput.write(Data("\n".utf8))
+}
+
+if let index = CommandLine.arguments.firstIndex(of: "--set-colors"),
+   CommandLine.arguments.indices.contains(index + 2) {
+    guard let colors = EnergyColorConfiguration(
+        weeklyHex: CommandLine.arguments[index + 1],
+        fiveHourHex: CommandLine.arguments[index + 2]
+    ) else {
+        fputs("Colors must be six-digit hex values such as #8C5CF5.\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+    do {
+        try colors.save()
+        try printColors(colors)
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
+if CommandLine.arguments.contains("--show-colors") {
+    do {
+        try printColors(EnergyColorConfiguration.load())
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
 if CommandLine.arguments.contains("--once") {
     do {
         try printSnapshot()
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
+if CommandLine.arguments.contains("--today-tokens") {
+    do {
+        try printTodayTokens()
         exit(EXIT_SUCCESS)
     } catch {
         fputs("\(error.localizedDescription)\n", stderr)
@@ -40,6 +96,21 @@ if CommandLine.arguments.contains("--restore-base-pet") {
         fputs("\(error.localizedDescription)\n", stderr)
         exit(EXIT_FAILURE)
     }
+}
+
+if CommandLine.arguments.contains("--migrate-energy-packs") {
+    do {
+        try EnergyPackManager().migrateLegacySelection()
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
+if CommandLine.arguments.contains("--reload-avatar") {
+    AvatarRendererReloader.reload()
+    exit(EXIT_SUCCESS)
 }
 
 if let index = CommandLine.arguments.firstIndex(of: "--set-energy-level"),

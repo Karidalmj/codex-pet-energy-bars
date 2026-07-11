@@ -4,7 +4,9 @@ import Foundation
 final class OverlayController: NSObject, NSApplicationDelegate {
     private static let quotaRefreshInterval: TimeInterval = 60
     private static let staleSnapshotInterval: TimeInterval = 120
+    static let petTrackingFramesPerSecond: Double = 60
     private let stateReader = CodexStateReader()
+    private let tokenUsageReader = DailyTokenUsageReader()
     private let energyPackManager = EnergyPackManager()
     private var quotaClient: CodexAppServerClient?
     private var panel: NSPanel!
@@ -57,16 +59,21 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         panel.hidesOnDeactivate = false
 
         overlayView = EnergyOverlayView(frame: .zero)
+        overlayView.colorConfiguration = EnergyColorConfiguration.load()
         panel.contentView = overlayView
         if let mockSnapshot {
             lastSnapshot = mockSnapshot
             overlayView.snapshot = mockSnapshot
+            overlayView.dailyTokens = 1_230_000
         } else {
             refreshQuota()
         }
         refreshPosition()
 
-        let trackingTimer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        let trackingTimer = Timer(
+            timeInterval: 1.0 / Self.petTrackingFramesPerSecond,
+            repeats: true
+        ) { [weak self] _ in
             self?.refreshPosition()
         }
         RunLoop.main.add(trackingTimer, forMode: .common)
@@ -95,25 +102,29 @@ final class OverlayController: NSObject, NSApplicationDelegate {
 
     private func refreshQuota() {
         guard mockSnapshot == nil, !isRefreshingQuota else { return }
-        guard let quotaClient else {
-            fputs("codex-pet-energy-bars: could not initialize Codex quota client\n", stderr)
-            return
-        }
         isRefreshingQuota = true
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            do {
-                let snapshot = try quotaClient.fetchRateLimits()
-                DispatchQueue.main.async {
-                    defer { self?.isRefreshingQuota = false }
-                    self?.lastSnapshot = snapshot
-                    self?.overlayView.snapshot = snapshot
-                    self?.energyPackManager.apply(level: snapshot.energyLevel)
+            guard let self else { return }
+            let dailyTokens = try? self.tokenUsageReader.read()
+            let quotaResult = Result<QuotaSnapshot, Error> {
+                guard let quotaClient = self.quotaClient else {
+                    throw QuotaError.launchFailed("could not initialize Codex quota client")
                 }
-            } catch {
-                fputs("codex-pet-energy-bars: \(error.localizedDescription)\n", stderr)
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    self.isRefreshingQuota = false
+                return try quotaClient.fetchRateLimits()
+            }
+
+            DispatchQueue.main.async {
+                self.isRefreshingQuota = false
+                if let dailyTokens {
+                    self.overlayView.dailyTokens = dailyTokens
+                }
+                switch quotaResult {
+                case .success(let snapshot):
+                    self.lastSnapshot = snapshot
+                    self.overlayView.snapshot = snapshot
+                    self.energyPackManager.apply(level: snapshot.energyLevel)
+                case .failure(let error):
+                    fputs("codex-pet-energy-bars: \(error.localizedDescription)\n", stderr)
                     if let snapshot = self.lastSnapshot,
                        !snapshot.isFresh(maxAge: Self.staleSnapshotInterval) {
                         self.lastSnapshot = nil
