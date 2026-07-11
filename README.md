@@ -36,7 +36,7 @@ The first release is macOS-only because the visual companion uses AppKit. The qu
 ## Install from a clone
 
 ```sh
-git clone <your-repository-url>
+git clone https://github.com/Karidalmj/codex-pet-energy-bars.git
 cd codex-pet-energy-bars
 ./scripts/install.sh
 ```
@@ -48,7 +48,7 @@ Open or resume a Codex task after installation. The plugin startup hook keeps th
 Once this repository is published, users can add it directly:
 
 ```sh
-codex plugin marketplace add OWNER/codex-pet-energy-bars
+codex plugin marketplace add Karidalmj/codex-pet-energy-bars
 codex plugin add codex-pet-energy-bars@codex-pet-energy-bars
 ```
 
