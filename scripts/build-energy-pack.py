@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build five v2 pet variants by replacing only the idle row of a validated atlas."""
+"""Build one v2 pet energy collection with five quota-driven atlas states."""
 
 from __future__ import annotations
 
@@ -22,6 +22,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--qa-root", type=Path, required=True)
     parser.add_argument("--base-pet-id", default="xiaoling")
+    parser.add_argument("--display-name", default="小灵")
+    parser.add_argument(
+        "--description",
+        default="同一只小灵会随 5 小时 Codex 额度在五种动态能量状态间变化。",
+    )
     return parser.parse_args()
 
 
@@ -69,35 +74,22 @@ def main() -> None:
 
     args.output_root.mkdir(parents=True, exist_ok=True)
     args.qa_root.mkdir(parents=True, exist_ok=True)
-    manifests: dict[str, str] = {}
+    level_assets: dict[str, str] = {}
+    legacy_pet_ids: dict[str, str] = {}
     contact = Image.new("RGBA", (FRAME_COUNT * 96 + 100, 5 * 104), (24, 24, 28, 255))
     draw = ImageDraw.Draw(contact)
     font = ImageFont.load_default()
 
     for row, level in enumerate(range(5, 0, -1)):
         frames = load_frames(args.frames_root, level)
-        variant_id = f"{args.base_pet_id}-energy-{level}"
-        manifests[str(level)] = variant_id
+        level_assets[str(level)] = f"levels/{level}/spritesheet.webp"
+        legacy_pet_ids[str(level)] = f"{args.base_pet_id}-energy-{level}"
         level_dir = args.output_root / "levels" / str(level)
         level_dir.mkdir(parents=True, exist_ok=True)
 
         atlas = build_variant(base, frames)
         atlas.save(level_dir / "spritesheet.webp", "WEBP", lossless=True, method=6, exact=True)
-        (level_dir / "pet.json").write_text(
-            json.dumps(
-                {
-                    "id": variant_id,
-                    "displayName": f"小灵 · 精力{level}",
-                    "description": f"小灵的第 {level} 档动态精力状态。",
-                    "spriteVersionNumber": 2,
-                    "spritesheetPath": "spritesheet.webp",
-                },
-                ensure_ascii=False,
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
+        (level_dir / "pet.json").unlink(missing_ok=True)
         save_preview(frames, args.qa_root / "previews" / f"energy-{level}.gif")
 
         y = row * 104
@@ -107,13 +99,32 @@ def main() -> None:
             contact.alpha_composite(thumb, (100 + index * 96, y))
 
     manifest = {
-        "schemaVersion": 1,
-        "basePetID": args.base_pet_id,
-        "levels": manifests,
+        "schemaVersion": 2,
+        "petID": args.base_pet_id,
+        "petManifest": "pet.json",
+        "spritesheetPath": "spritesheet.webp",
+        "defaultLevel": 5,
+        "levels": level_assets,
+        "legacyPetIDs": legacy_pet_ids,
         "thresholds": {"5": "80-100", "4": "60-79", "3": "40-59", "2": "20-39", "1": "0-19"},
     }
     (args.output_root / "pack.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    (args.output_root / "pet.json").write_text(
+        json.dumps(
+            {
+                "id": args.base_pet_id,
+                "displayName": args.display_name,
+                "description": args.description,
+                "spriteVersionNumber": 2,
+                "spritesheetPath": "spritesheet.webp",
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
     )
     contact.save(args.qa_root / "energy-contact-sheet.png")
 

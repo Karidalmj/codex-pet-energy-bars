@@ -8,7 +8,7 @@ The companion places two small, click-through bars above the pet:
 - **5H** — remaining five-hour quota, in orange.
 - **Five animated energy states** — the pet's own pose, face, ears, tail, and movement change as the 5H balance falls.
 
-It uses the authenticated Codex app-server on your Mac. **No `OPENAI_API_KEY` is needed**, no credentials are stored, and the Codex application bundle is never modified. The bundled Xiaoling pack installs five separate validated pet variants while leaving the original `xiaoling` pet untouched.
+It uses the authenticated Codex app-server on your Mac. **No `OPENAI_API_KEY` is needed**, no credentials are stored, and the Codex application bundle is never modified. The bundled Xiaoling pack appears as one pet in Codex Settings while keeping all five validated animation atlases inside one internal energy collection.
 
 ![Five energy states demonstrated with 小灵](docs/xiaoling-energy-states.png)
 
@@ -41,7 +41,9 @@ cd codex-pet-energy-bars
 ./scripts/install.sh
 ```
 
-Open or resume a Codex task after installation. The plugin startup hook keeps the local companion running. The bars follow the active pet automatically. When Xiaoling is selected, the bundled energy pack switches among five validated v2 variants at the 5H thresholds.
+Open or resume a Codex task after installation. The plugin startup hook keeps the local companion running. The bars follow the active pet automatically. When Xiaoling is selected, its stable `custom:xiaoling` identity stays selected while the bundled collection swaps its active v2 atlas at the 5H thresholds.
+
+Upgrading from the first release automatically migrates `xiaoling-energy-1` through `xiaoling-energy-5` back into the single Xiaoling entry and removes those five obsolete entries from Pet Settings.
 
 ## Install as a Codex marketplace
 
@@ -95,10 +97,10 @@ Uninstall the visual companion:
 - Replaces percentages with `—` after two missed refresh cycles without authoritative quota data, rather than displaying a stale value indefinitely.
 - Reads the pet's bounds from `~/.codex/.codex-global-state.json`.
 - Draws in a separate transparent, mouse-pass-through window and follows pet movement at 30 Hz.
-- Changes only `selected-avatar-id` when an installed energy pack crosses a threshold, then reloads the dedicated pet renderer without restarting the Codex main application.
+- Keeps one stable pet ID and atomically replaces only that pet's active atlas when its energy threshold changes, then reloads the dedicated pet renderer without restarting the Codex main application.
 - Makes no network request of its own and stores no quota history.
 - Does not patch, inject into, or modify the Codex application.
-- Keeps the base pet intact and restores it during uninstall.
+- Backs up the original custom pet before managing its atlas and restores it during uninstall.
 
 ## Develop and test
 
@@ -114,7 +116,7 @@ The mock mode is useful for checking bar values without consuming quota. The inc
 ## Project layout
 
 - `plugins/codex-pet-energy-bars/runtime/` — self-contained native macOS companion and quota client
-- `plugins/codex-pet-energy-bars/energy-packs/` — installable five-level pet animation packs
+- `plugins/codex-pet-energy-bars/energy-packs/` — single-pet collections containing five internal animation atlases
 - `pet-energy-pack/xiaoling/qa/` — rendered previews, structural validations, and visual review
 - `Tests/` — energy thresholds, quota parsing, and overlay geometry tests
 - `plugins/` — Codex plugin, skill, and startup hook

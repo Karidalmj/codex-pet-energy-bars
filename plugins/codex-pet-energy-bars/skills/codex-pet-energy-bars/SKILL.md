@@ -13,6 +13,8 @@ This plugin pairs any Codex pet with two local quota bars:
 
 The companion reads rate limits from the authenticated local Codex app-server. Never ask the user for `OPENAI_API_KEY`.
 
+Xiaoling is installed as one stable custom pet (`custom:xiaoling`). Its five complete v2 atlases live inside one internal energy collection. A threshold change atomically replaces the active atlas for that stable pet ID and reloads only the avatar renderer, so Codex Settings shows one Xiaoling rather than five separate variants.
+
 ## Manage the companion
 
 First run `"$PLUGIN_ROOT/scripts/status.sh"`.
@@ -37,4 +39,4 @@ To test an installed animation pack at a specific level:
 "$HOME/.local/share/codex-pet-energy-bars/bin/codex-pet-energy-bars" --set-energy-level 1
 ```
 
-Keep the bar overlay click-through. Never modify the Codex application bundle or overwrite the base pet; energy packs install separate v2 pet variants and switch `selected-avatar-id` only at threshold changes.
+Keep the bar overlay click-through. Never modify the Codex application bundle. Before a single-pet energy collection manages an existing custom pet, preserve its original files in the companion backup directory so uninstall can restore them. Do not install level-specific pet IDs or change `selected-avatar-id` between energy levels.

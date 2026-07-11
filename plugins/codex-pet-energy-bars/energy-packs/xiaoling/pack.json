@@ -1,7 +1,17 @@
 {
-  "schemaVersion": 1,
-  "basePetID": "xiaoling",
+  "schemaVersion": 2,
+  "petID": "xiaoling",
+  "petManifest": "pet.json",
+  "spritesheetPath": "spritesheet.webp",
+  "defaultLevel": 5,
   "levels": {
+    "5": "levels/5/spritesheet.webp",
+    "4": "levels/4/spritesheet.webp",
+    "3": "levels/3/spritesheet.webp",
+    "2": "levels/2/spritesheet.webp",
+    "1": "levels/1/spritesheet.webp"
+  },
+  "legacyPetIDs": {
     "5": "xiaoling-energy-5",
     "4": "xiaoling-energy-4",
     "3": "xiaoling-energy-3",

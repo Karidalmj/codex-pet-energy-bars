@@ -1,6 +1,6 @@
 # Architecture
 
-Codex Pet Energy Bars deliberately avoids modifying the Codex desktop bundle or a pet spritesheet.
+Codex Pet Energy Bars deliberately avoids modifying the Codex desktop bundle. It manages one backed-up custom pet spritesheet through an external companion.
 
 ```text
 Codex app-server ── account/rateLimits/read ──► Quota model
@@ -12,7 +12,8 @@ Codex global state ── pet anchor + visibility ───────┤
                                                      │
                                                      ▼
                                       five-level pet energy pack
-                                  selected pet variant + renderer reload
+                                  stable pet ID + atomic atlas swap
+                                           + renderer reload
 ```
 
 ## Quota source
@@ -29,12 +30,14 @@ Codex persists the open state and pet anchor in `~/.codex/.codex-global-state.js
 
 The companion window is borderless, non-activating, always above normal windows, and ignores mouse input. The bottom of the window aligns with the pet; its extra height grows upward to make room for the two bars. It draws no mood glyph, pet veil, or shadow.
 
-## Animated energy packs
+## Single-pet energy collections
 
-An energy pack maps levels 1–5 to five complete Codex v2 pet variants. Each variant preserves all standard rows and look directions while replacing the default six-frame loop with a level-specific body animation. The original pet directory is never overwritten.
+An energy collection maps levels 1–5 to five complete Codex v2 atlases under one stable pet ID. Every atlas preserves all standard rows and look directions while replacing the default six-frame loop with a level-specific body animation. Before managing an existing custom pet, the installer backs up its original directory outside the Pet Settings scan path.
 
-When the accepted 5H snapshot crosses a threshold, the manager updates `selected-avatar-id` to the matching installed variant. Codex currently caches custom pet assets in a dedicated avatar renderer, so the companion terminates only that renderer process; the Codex main process recreates it immediately with the selected animation. Threshold changes are infrequent, and no task or main window is restarted.
+When the accepted 5H snapshot crosses a threshold, the manager atomically copies the matching atlas into the one stable pet directory. `selected-avatar-id` remains `custom:xiaoling`. Codex currently caches custom pet assets in a dedicated avatar renderer, so the companion terminates only that renderer process; the Codex main process recreates it immediately with the new animation. Threshold changes are infrequent, and no task or main window is restarted.
+
+Schema 2 manifests also record the five old variant IDs. During upgrade, the companion maps the currently selected legacy variant to the same visual level on the stable ID, then removes the obsolete variant directories. This leaves exactly one Xiaoling entry in Pet Settings without losing the visible state.
 
 ## Distribution
 
-The repository is both a Swift package and a Codex plugin marketplace. The Codex plugin contributes a management skill, a trusted `SessionStart` hook, the complete runtime source, and bundled energy packs. Keeping everything inside the plugin makes cached GitHub Marketplace installs self-contained. The runtime installer builds the native executable, installs available pet variants, creates a user LaunchAgent, and starts the companion.
+The repository is both a Swift package and a Codex plugin marketplace. The Codex plugin contributes a management skill, a trusted `SessionStart` hook, the complete runtime source, and bundled energy collections. Keeping everything inside the plugin makes cached GitHub Marketplace installs self-contained. The runtime installer builds the native executable, installs one stable pet per collection, creates a user LaunchAgent, and starts the companion.

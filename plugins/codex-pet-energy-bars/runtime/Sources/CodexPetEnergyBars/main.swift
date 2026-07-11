@@ -42,6 +42,21 @@ if CommandLine.arguments.contains("--restore-base-pet") {
     }
 }
 
+if CommandLine.arguments.contains("--migrate-energy-packs") {
+    do {
+        try EnergyPackManager().migrateLegacySelection()
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
+if CommandLine.arguments.contains("--reload-avatar") {
+    AvatarRendererReloader.reload()
+    exit(EXIT_SUCCESS)
+}
+
 if let index = CommandLine.arguments.firstIndex(of: "--set-energy-level"),
    CommandLine.arguments.indices.contains(index + 1),
    let rawValue = Int(CommandLine.arguments[index + 1]),
