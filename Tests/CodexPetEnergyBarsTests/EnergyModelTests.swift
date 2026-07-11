@@ -13,6 +13,35 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(EnergyLevel(remainingPercent: 0), .exhausted)
     }
 
+    func testColorConfigurationNormalizesAndAppliesBothColors() throws {
+        let colors = try XCTUnwrap(
+            EnergyColorConfiguration(weeklyHex: "12abEF", fiveHourHex: "#f57d14")
+        )
+        XCTAssertEqual(colors.weeklyHex, "#12ABEF")
+        XCTAssertEqual(colors.fiveHourHex, "#F57D14")
+        XCTAssertNil(EnergyColorConfiguration(weeklyHex: "purple", fiveHourHex: "#F57D14"))
+
+        let weekly = try XCTUnwrap(colors.weeklyColor.usingColorSpace(.sRGB))
+        XCTAssertEqual(weekly.redComponent, 0x12 / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(weekly.greenComponent, 0xAB / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(weekly.blueComponent, 0xEF / 255.0, accuracy: 0.0001)
+    }
+
+    func testColorConfigurationRoundTripsFromDisk() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let configURL = root.appendingPathComponent("colors.json")
+        let environment = ["CODEX_PET_COLOR_CONFIG": configURL.path]
+        let expected = try XCTUnwrap(
+            EnergyColorConfiguration(weeklyHex: "#4C9AFF", fiveHourHex: "#35C759")
+        )
+
+        try expected.save(environment: environment)
+
+        XCTAssertEqual(EnergyColorConfiguration.load(environment: environment), expected)
+    }
+
     func testParserMapsShortAndLongWindows() throws {
         let response: [String: Any] = [
             "result": ["rateLimits": [
@@ -89,6 +118,23 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(frame.height, 151)
     }
 
+    func testOverlayGeometryFollowsEveryPetMovementDelta() {
+        let first = PetAnchor(
+            x: 100, y: 200, width: 113, height: 123,
+            displayX: 0, displayY: 0, displayWidth: 1470, displayHeight: 956
+        )
+        let moved = PetAnchor(
+            x: 117, y: 211, width: 113, height: 123,
+            displayX: 0, displayY: 0, displayWidth: 1470, displayHeight: 956
+        )
+        let firstFrame = OverlayGeometry.panelFrame(for: first)
+        let movedFrame = OverlayGeometry.panelFrame(for: moved)
+
+        XCTAssertEqual(movedFrame.origin.x - firstFrame.origin.x, 17)
+        XCTAssertEqual(movedFrame.origin.y - firstFrame.origin.y, -11)
+        XCTAssertEqual(OverlayController.petTrackingFramesPerSecond, 60)
+    }
+
     func testQuotaSnapshotExpiresInsteadOfPresentingStaleValuesAsCurrent() {
         let snapshot = QuotaSnapshot(
             fiveHour: QuotaWindow(usedPercent: 5, windowDurationMins: 300, resetsAt: nil),
@@ -147,14 +193,14 @@ final class EnergyModelTests: XCTestCase {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let config = root.appendingPathComponent("config.toml")
-        let packDir = root.appendingPathComponent("packs/xiaoling", isDirectory: true)
+        let packDir = root.appendingPathComponent("packs/sample-pet", isDirectory: true)
         let sourceDir = packDir.appendingPathComponent("levels/2", isDirectory: true)
-        let petDir = root.appendingPathComponent("pets/xiaoling", isDirectory: true)
+        let petDir = root.appendingPathComponent("pets/sample-pet", isDirectory: true)
         try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: petDir, withIntermediateDirectories: true)
-        try "selected-avatar-id = \"custom:xiaoling\"\n".write(to: config, atomically: true, encoding: .utf8)
+        try "selected-avatar-id = \"custom:sample-pet\"\n".write(to: config, atomically: true, encoding: .utf8)
         try """
-        {"schemaVersion":2,"petID":"xiaoling","levels":{"2":"levels/2/spritesheet.webp"},"legacyPetIDs":{"2":"xiaoling-energy-2"}}
+        {"schemaVersion":2,"petID":"sample-pet","levels":{"2":"levels/2/spritesheet.webp"},"legacyPetIDs":{"2":"sample-pet-energy-2"}}
         """.write(to: packDir.appendingPathComponent("pack.json"), atomically: true, encoding: .utf8)
         try Data("drained-state".utf8).write(to: sourceDir.appendingPathComponent("spritesheet.webp"))
         try Data("original-state".utf8).write(to: petDir.appendingPathComponent("spritesheet.webp"))
@@ -169,7 +215,7 @@ final class EnergyModelTests: XCTestCase {
         )
         manager.apply(level: .drained)
 
-        XCTAssertTrue(try String(contentsOf: config).contains("custom:xiaoling\""))
+        XCTAssertTrue(try String(contentsOf: config).contains("custom:sample-pet\""))
         XCTAssertEqual(try Data(contentsOf: petDir.appendingPathComponent("spritesheet.webp")), Data("drained-state".utf8))
         XCTAssertEqual(reloads, 1)
 
@@ -182,12 +228,12 @@ final class EnergyModelTests: XCTestCase {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let config = root.appendingPathComponent("config.toml")
-        let packDir = root.appendingPathComponent("packs/xiaoling", isDirectory: true)
+        let packDir = root.appendingPathComponent("packs/sample-pet", isDirectory: true)
         let sourceDir = packDir.appendingPathComponent("levels/4", isDirectory: true)
         try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
-        try "selected-avatar-id = \"custom:xiaoling-energy-4\"\n".write(to: config, atomically: true, encoding: .utf8)
+        try "selected-avatar-id = \"custom:sample-pet-energy-4\"\n".write(to: config, atomically: true, encoding: .utf8)
         try """
-        {"schemaVersion":2,"petID":"xiaoling","levels":{"4":"levels/4/spritesheet.webp"},"legacyPetIDs":{"4":"xiaoling-energy-4"}}
+        {"schemaVersion":2,"petID":"sample-pet","levels":{"4":"levels/4/spritesheet.webp"},"legacyPetIDs":{"4":"sample-pet-energy-4"}}
         """.write(to: packDir.appendingPathComponent("pack.json"), atomically: true, encoding: .utf8)
         try Data("steady-state".utf8).write(to: sourceDir.appendingPathComponent("spritesheet.webp"))
 
@@ -201,9 +247,9 @@ final class EnergyModelTests: XCTestCase {
         )
         try manager.migrateLegacySelection()
 
-        XCTAssertTrue(try String(contentsOf: config).contains("custom:xiaoling\""))
+        XCTAssertTrue(try String(contentsOf: config).contains("custom:sample-pet\""))
         XCTAssertEqual(
-            try Data(contentsOf: root.appendingPathComponent("pets/xiaoling/spritesheet.webp")),
+            try Data(contentsOf: root.appendingPathComponent("pets/sample-pet/spritesheet.webp")),
             Data("steady-state".utf8)
         )
         XCTAssertEqual(reloads, 1)
@@ -214,18 +260,18 @@ final class EnergyModelTests: XCTestCase {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let config = root.appendingPathComponent("config.toml")
-        let packDir = root.appendingPathComponent("packs/xiaoling", isDirectory: true)
+        let packDir = root.appendingPathComponent("packs/sample-pet", isDirectory: true)
         try FileManager.default.createDirectory(at: packDir, withIntermediateDirectories: true)
-        try "selected-avatar-id = \"custom:xiaoling\"\n".write(to: config, atomically: true, encoding: .utf8)
+        try "selected-avatar-id = \"custom:sample-pet\"\n".write(to: config, atomically: true, encoding: .utf8)
         try """
-        {"basePetID":"xiaoling","levels":{"2":"xiaoling-energy-2"}}
+        {"basePetID":"sample-pet","levels":{"2":"sample-pet-energy-2"}}
         """.write(to: packDir.appendingPathComponent("pack.json"), atomically: true, encoding: .utf8)
 
         let manager = EnergyPackManager(configURL: config, packsRoot: root.appendingPathComponent("packs"))
         manager.apply(level: .drained)
-        XCTAssertTrue(try String(contentsOf: config).contains("custom:xiaoling-energy-2"))
+        XCTAssertTrue(try String(contentsOf: config).contains("custom:sample-pet-energy-2"))
         try manager.restoreBasePet()
-        XCTAssertTrue(try String(contentsOf: config).contains("custom:xiaoling\""))
+        XCTAssertTrue(try String(contentsOf: config).contains("custom:sample-pet\""))
     }
 
     func testFindsDedicatedAvatarRendererProcess() {

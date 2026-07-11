@@ -1,7 +1,0 @@
-{
-  "ok": true,
-  "reviewer": "independent visual QA worker",
-  "result": "pass",
-  "note": "All five states preserve Xiaoling's identity, palette, scarf and attached tail. Each six-frame loop is coherent and the progression from energetic through exhausted is clear, with no icons, shadows, detached effects, clipping, blank frames, baseline jumps, size pops or inert loops.",
-  "repairLevels": []
-}

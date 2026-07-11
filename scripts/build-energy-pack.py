@@ -21,11 +21,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--frames-root", type=Path, required=True)
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--qa-root", type=Path, required=True)
-    parser.add_argument("--base-pet-id", default="xiaoling")
-    parser.add_argument("--display-name", default="小灵")
+    parser.add_argument("--base-pet-id", required=True)
+    parser.add_argument("--display-name")
     parser.add_argument(
         "--description",
-        default="同一只小灵会随 5 小时 Codex 额度在五种动态能量状态间变化。",
+        default="A private local pet with five quota-driven energy states.",
     )
     return parser.parse_args()
 
@@ -115,7 +115,7 @@ def main() -> None:
         json.dumps(
             {
                 "id": args.base_pet_id,
-                "displayName": args.display_name,
+                "displayName": args.display_name or args.base_pet_id,
                 "description": args.description,
                 "spriteVersionNumber": 2,
                 "spritesheetPath": "spritesheet.webp",

@@ -1,43 +1,49 @@
 # Architecture
 
-Codex Pet Energy Bars deliberately avoids modifying the Codex desktop bundle. It manages one backed-up custom pet spritesheet through an external companion.
+Codex Pet Energy Bars is an external, pet-agnostic companion. The public plugin never installs a pet or modifies the Codex application bundle.
 
 ```text
-Codex app-server ── account/rateLimits/read ──► Quota model
-                                                     │
-Codex global state ── pet anchor + visibility ───────┤
-                                                     ▼
-                                    transparent AppKit companion
-                                           W bar + 5H bar
-                                                     │
-                                                     ▼
-                                      five-level pet energy pack
-                                  stable pet ID + atomic atlas swap
-                                           + renderer reload
+Codex app-server ── account/rateLimits/read ──► authoritative quota model
+                                                           │
+saved W/5H colors ─────────────────────────────────────────┤
+                                                           ▼
+Codex global state + live pet window ─────────► transparent AppKit overlay
+                                                  W bar + 5H bar
+                                                  60 FPS tracking
+                                                           │
+                                                           ▼
+                                               user's existing pet
+                                                (never bundled)
 ```
 
 ## Quota source
 
-The companion starts one long-lived local `codex app-server`, completes its initialization handshake once, then reuses that session for `account/rateLimits/read`. It accepts only the root `rateLimits` snapshot rendered by Codex Settings and rejects named or keyed model buckets. The shorter window is assigned to 5H and the longer window to W, avoiding a brittle dependency on primary/secondary naming.
+The companion starts one long-lived local `codex app-server`, completes its initialization handshake once, and reuses that session for `account/rateLimits/read`. It accepts only the root `rateLimits` snapshot rendered by Codex Settings. The shorter window is assigned to 5H and the longer window to W.
 
-Quota is refreshed every 60 seconds, matching Codex Settings. Requests never overlap and transient failures are retried once on the existing session. Within one reset window, used quota may only increase. A changed reset window must appear in three consecutive reads before it can replace the accepted snapshot; this filters the intermittent 2/0 response that otherwise appears as 98/100. The long-lived child is restarted only when its connection fails and is fully reaped on restart or exit. A short failure leaves the latest valid snapshot visible; after two missed refresh cycles without authoritative data, the values change to `—` instead of presenting stale percentages indefinitely.
+Quota refreshes every 60 seconds, matching Codex Settings. Requests never overlap and transient failures retry once on the existing session. Within one reset window, used quota may only increase. A changed reset window must appear in three consecutive reads before replacing the accepted snapshot, which filters intermittent reset responses. After two missed refresh cycles, the displayed values change to `—` instead of presenting stale data.
 
-## Position source
+## User-selected colors
 
-Codex persists the open state and pet anchor in `~/.codex/.codex-global-state.json`. The companion checks that state at 30 Hz while visible, converts Electron top-left coordinates to AppKit bottom-left coordinates, then aligns its transparent window with the pet so dragging remains visually attached.
+The first GitHub installation asks independently for the W and 5H colors. Marketplace first-run setup uses native macOS choices; terminal installation also supports custom six-digit hex values. The result is stored in `~/.local/share/codex-pet-energy-bars/config/colors.json`.
+
+`EnergyColorConfiguration` validates and normalizes both colors before the overlay uses them. Each configured color is shared by its label and fill, so W always matches the weekly bar and 5H always matches the five-hour bar. Invalid or missing configuration falls back to the original purple/orange palette.
+
+## Frame-by-frame position tracking
+
+Codex persists pet visibility and anchor geometry in `~/.codex/.codex-global-state.json`. The companion also finds the live Codex pet window so dragging does not wait for a delayed persisted-state write.
+
+While the pet is visible, the overlay samples the live position at 60 FPS. Electron top-left coordinates are converted to AppKit bottom-left coordinates, and every horizontal or vertical pet delta is applied one-for-one to the overlay frame. The bar window therefore moves with the pet throughout a drag rather than jumping to the final position afterward.
 
 ## Rendering
 
-The companion window is borderless, non-activating, always above normal windows, and ignores mouse input. The bottom of the window aligns with the pet; its extra height grows upward to make room for the two bars. It draws no mood glyph, pet veil, or shadow.
+The companion window is borderless, non-activating, transparent, shadow-free, and ignores mouse input. The bottom of the window aligns with the pet; only the small area above the pet is used for the two bars. No mood layer, veil, background, or pet shadow is drawn.
 
-## Single-pet energy collections
+## Pet independence
 
-An energy collection maps levels 1–5 to five complete Codex v2 atlases under one stable pet ID. Every atlas preserves all standard rows and look directions while replacing the default six-frame loop with a level-specific body animation. Before managing an existing custom pet, the installer backs up its original directory outside the Pet Settings scan path.
+The released plugin tree contains no spritesheets, pet manifests, mascot images, animation previews, or pet-specific installer paths. A fresh installation does not write under `~/.codex/pets` and does not change `selected-avatar-id`.
 
-When the accepted 5H snapshot crosses a threshold, the manager atomically copies the matching atlas into the one stable pet directory. `selected-avatar-id` remains `custom:xiaoling`. Codex currently caches custom pet assets in a dedicated avatar renderer, so the companion terminates only that renderer process; the Codex main process recreates it immediately with the new animation. Threshold changes are infrequent, and no task or main window is restarted.
-
-Schema 2 manifests also record the five old variant IDs. During upgrade, the companion maps the currently selected legacy variant to the same visual level on the stable ID, then removes the obsolete variant directories. This leaves exactly one Xiaoling entry in Pet Settings without losing the visible state.
+The runtime retains compatibility with optional energy packs already present in a user's private `~/.local/share/codex-pet-energy-bars/energy-packs` directory. The generic installer neither adds nor removes those private packs, so an existing personal setup can remain functional without distributing its pet assets through GitHub.
 
 ## Distribution
 
-The repository is both a Swift package and a Codex plugin marketplace. The Codex plugin contributes a management skill, a trusted `SessionStart` hook, the complete runtime source, and bundled energy collections. Keeping everything inside the plugin makes cached GitHub Marketplace installs self-contained. The runtime installer builds the native executable, installs one stable pet per collection, creates a user LaunchAgent, and starts the companion.
+The repository is both a Swift package and a Codex plugin marketplace. The plugin bundles the runtime source, color configurator, management skill, and trusted `SessionStart` hook. A version marker lets the hook rebuild the native companion when a new plugin cachebuster is installed.

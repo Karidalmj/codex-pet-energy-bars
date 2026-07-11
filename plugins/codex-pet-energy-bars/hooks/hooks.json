@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "\"$PLUGIN_ROOT/scripts/ensure-overlay.sh\"",
-            "timeout": 120
+            "timeout": 300
           }
         ]
       }

@@ -4,6 +4,7 @@ import Foundation
 final class OverlayController: NSObject, NSApplicationDelegate {
     private static let quotaRefreshInterval: TimeInterval = 60
     private static let staleSnapshotInterval: TimeInterval = 120
+    static let petTrackingFramesPerSecond: Double = 60
     private let stateReader = CodexStateReader()
     private let energyPackManager = EnergyPackManager()
     private var quotaClient: CodexAppServerClient?
@@ -57,6 +58,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         panel.hidesOnDeactivate = false
 
         overlayView = EnergyOverlayView(frame: .zero)
+        overlayView.colorConfiguration = EnergyColorConfiguration.load()
         panel.contentView = overlayView
         if let mockSnapshot {
             lastSnapshot = mockSnapshot
@@ -66,7 +68,10 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         }
         refreshPosition()
 
-        let trackingTimer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        let trackingTimer = Timer(
+            timeInterval: 1.0 / Self.petTrackingFramesPerSecond,
+            repeats: true
+        ) { [weak self] _ in
             self?.refreshPosition()
         }
         RunLoop.main.add(trackingTimer, forMode: .common)

@@ -11,6 +11,39 @@ func printSnapshot() throws {
     FileHandle.standardOutput.write(Data("\n".utf8))
 }
 
+func printColors(_ colors: EnergyColorConfiguration) throws {
+    FileHandle.standardOutput.write(try colors.encodedData())
+}
+
+if let index = CommandLine.arguments.firstIndex(of: "--set-colors"),
+   CommandLine.arguments.indices.contains(index + 2) {
+    guard let colors = EnergyColorConfiguration(
+        weeklyHex: CommandLine.arguments[index + 1],
+        fiveHourHex: CommandLine.arguments[index + 2]
+    ) else {
+        fputs("Colors must be six-digit hex values such as #8C5CF5.\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+    do {
+        try colors.save()
+        try printColors(colors)
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
+if CommandLine.arguments.contains("--show-colors") {
+    do {
+        try printColors(EnergyColorConfiguration.load())
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
 if CommandLine.arguments.contains("--once") {
     do {
         try printSnapshot()

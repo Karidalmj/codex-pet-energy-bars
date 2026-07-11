@@ -3,6 +3,7 @@ import AppKit
 final class EnergyOverlayView: NSView {
     var snapshot: QuotaSnapshot? { didSet { needsDisplay = true } }
     var petSize = NSSize(width: 113, height: 123) { didSet { needsDisplay = true } }
+    var colorConfiguration = EnergyColorConfiguration.load() { didSet { needsDisplay = true } }
 
     override var isOpaque: Bool { false }
 
@@ -18,14 +19,14 @@ final class EnergyOverlayView: NSView {
         drawBar(
             title: "W",
             remaining: snapshot?.weekly.remainingPercent,
-            color: NSColor(calibratedRed: 0.55, green: 0.36, blue: 0.96, alpha: 1),
+            color: colorConfiguration.weeklyColor,
             column: 0,
             y: petRect.maxY + 2
         )
         drawBar(
             title: "5H",
             remaining: snapshot?.fiveHour.remainingPercent,
-            color: NSColor(calibratedRed: 0.96, green: 0.49, blue: 0.08, alpha: 1),
+            color: colorConfiguration.fiveHourColor,
             column: 1,
             y: petRect.maxY + 2
         )
