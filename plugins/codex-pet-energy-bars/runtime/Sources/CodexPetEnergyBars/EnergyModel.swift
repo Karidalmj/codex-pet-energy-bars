@@ -19,17 +19,10 @@ struct QuotaSnapshot: Equatable, Codable {
         EnergyLevel(remainingPercent: fiveHour.remainingPercent)
     }
 
-    func isNotOlder(than previous: QuotaSnapshot) -> Bool {
-        Self.isNotOlder(fiveHour.resetsAt, than: previous.fiveHour.resetsAt)
-            && Self.isNotOlder(weekly.resetsAt, than: previous.weekly.resetsAt)
+    func isFresh(at now: Date = Date(), maxAge: TimeInterval) -> Bool {
+        now.timeIntervalSince(fetchedAt) < maxAge
     }
 
-    private static func isNotOlder(_ candidate: TimeInterval?, than previous: TimeInterval?) -> Bool {
-        guard let candidate, let previous else { return true }
-        // The service can report the same reset boundary with a few seconds of
-        // jitter. Only reject a response when it is clearly from an older window.
-        return candidate + 60 >= previous
-    }
 }
 
 enum EnergyLevel: Int, CaseIterable, Codable {
@@ -65,11 +58,11 @@ enum QuotaParser {
     static func snapshot(from response: [String: Any], now: Date = Date()) throws -> QuotaSnapshot {
         guard
             let result = response["result"] as? [String: Any],
-            let limits = result["rateLimits"] as? [String: Any],
+            let limits = codexLimits(from: result),
             let primary = limits["primary"] as? [String: Any],
             let secondary = limits["secondary"] as? [String: Any]
         else {
-            throw QuotaError.invalidResponse("Missing result.rateLimits.primary or secondary")
+            throw QuotaError.invalidResponse("Missing Codex primary or secondary rate-limit window")
         }
 
         let primaryWindow = try parseWindow(primary, name: "primary")
@@ -86,6 +79,33 @@ enum QuotaParser {
         }
 
         return QuotaSnapshot(fiveHour: fiveHour, weekly: weekly, fetchedAt: now)
+    }
+
+    /// Codex can return multiple independently metered buckets. The settings
+    /// screen shows the main `codex` bucket, while the backward-compatible
+    /// `rateLimits` field can reflect another active model (for example Spark).
+    /// Prefer the explicitly keyed main bucket so the overlay matches Settings.
+    private static func codexLimits(from result: [String: Any]) -> [String: Any]? {
+        if let buckets = result["rateLimitsByLimitId"] as? [String: Any] {
+            if let main = buckets["codex"] as? [String: Any] {
+                return main
+            }
+            for case let bucket as [String: Any] in buckets.values {
+                if bucket["limitId"] as? String == "codex" {
+                    return bucket
+                }
+            }
+        }
+        guard let fallback = result["rateLimits"] as? [String: Any] else {
+            return nil
+        }
+        // Older Codex versions may only expose the compatibility field. It is
+        // safe when unlabelled or explicitly the main bucket, but never let a
+        // known model-specific bucket seed the W/5H display.
+        if let limitID = fallback["limitId"] as? String, limitID != "codex" {
+            return nil
+        }
+        return fallback
     }
 
     private static func parseWindow(_ value: [String: Any], name: String) throws -> QuotaWindow {

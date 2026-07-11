@@ -90,6 +90,8 @@ Uninstall the visual companion:
 ## Privacy and safety
 
 - Reads only `account/rateLimits/read` from the local Codex app-server.
+- Uses the explicit `codex` quota bucket shown by Codex Settings, never a separately metered model bucket.
+- Replaces percentages with `—` after 30 seconds without authoritative quota data, rather than displaying a stale value as current.
 - Reads the pet's bounds from `~/.codex/.codex-global-state.json`.
 - Draws in a separate transparent, mouse-pass-through window and follows pet movement at 30 Hz.
 - Changes only `selected-avatar-id` when an installed energy pack crosses a threshold, then reloads the dedicated pet renderer without restarting the Codex main application.

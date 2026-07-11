@@ -8,7 +8,6 @@ final class EnergyOverlayView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        guard let snapshot else { return }
 
         let petRect = NSRect(
             x: OverlayGeometry.sidePadding,
@@ -18,21 +17,21 @@ final class EnergyOverlayView: NSView {
         )
         drawBar(
             title: "W",
-            remaining: snapshot.weekly.remainingPercent,
+            remaining: snapshot?.weekly.remainingPercent,
             color: NSColor(calibratedRed: 0.55, green: 0.36, blue: 0.96, alpha: 1),
             column: 0,
             y: petRect.maxY + 2
         )
         drawBar(
             title: "5H",
-            remaining: snapshot.fiveHour.remainingPercent,
+            remaining: snapshot?.fiveHour.remainingPercent,
             color: NSColor(calibratedRed: 0.96, green: 0.49, blue: 0.08, alpha: 1),
             column: 1,
             y: petRect.maxY + 2
         )
     }
 
-    private func drawBar(title: String, remaining: Double, color: NSColor, column: Int, y: CGFloat) {
+    private func drawBar(title: String, remaining: Double?, color: NSColor, column: Int, y: CGFloat) {
         let outerMargin: CGFloat = 1
         let gap: CGFloat = 5
         let columnWidth = (bounds.width - outerMargin * 2 - gap) / 2
@@ -45,8 +44,8 @@ final class EnergyOverlayView: NSView {
         let inner = barRect.insetBy(dx: 1.5, dy: 1.5)
         NSColor.white.withAlphaComponent(0.12).setFill()
         NSBezierPath(roundedRect: inner, xRadius: 2, yRadius: 2).fill()
-        let fillWidth = inner.width * CGFloat(max(0, min(100, remaining)) / 100)
-        if fillWidth > 0.5 {
+        let fillWidth = inner.width * CGFloat(max(0, min(100, remaining ?? 0)) / 100)
+        if remaining != nil, fillWidth > 0.5 {
             color.setFill()
             NSBezierPath(roundedRect: NSRect(x: inner.minX, y: inner.minY, width: fillWidth, height: inner.height), xRadius: 2, yRadius: 2).fill()
         }
@@ -58,7 +57,7 @@ final class EnergyOverlayView: NSView {
         ]
         NSAttributedString(string: title, attributes: titleAttributes).draw(in: titleRect)
 
-        let percent = "\(Int(remaining.rounded()))%"
+        let percent = remaining.map { "\(Int($0.rounded()))%" } ?? "—"
         let percentAttributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedSystemFont(ofSize: 6.5, weight: .bold),
             .foregroundColor: NSColor.white.withAlphaComponent(0.92)

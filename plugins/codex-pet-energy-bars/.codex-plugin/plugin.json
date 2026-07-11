@@ -1,6 +1,6 @@
 {
   "name": "codex-pet-energy-bars",
-  "version": "0.1.0+codex.20260710170553",
+  "version": "0.1.0+codex.20260711020033",
   "description": "Adds weekly and five-hour quota bars above the Codex pet, with five quota-driven animated pet energy states.",
   "author": {
     "name": "Codex Pet Energy Bars contributors"

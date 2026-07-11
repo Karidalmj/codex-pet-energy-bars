@@ -48,17 +48,33 @@ struct CodexAppServerClient {
     }
 
     func fetchRateLimits(timeout: TimeInterval = 12) throws -> QuotaSnapshot {
+        var lastError: Error = QuotaError.timeout
+        for attempt in 0..<2 {
+            do {
+                return try fetchRateLimitsOnce(timeout: timeout)
+            } catch {
+                lastError = error
+                if attempt == 0 {
+                    Thread.sleep(forTimeInterval: 0.35)
+                }
+            }
+        }
+        throw lastError
+    }
+
+    private func fetchRateLimitsOnce(timeout: TimeInterval) throws -> QuotaSnapshot {
         let process = Process()
         let input = Pipe()
         let output = Pipe()
-        let error = Pipe()
         let inbox = JSONLineInbox()
 
         process.executableURL = codexBinary
         process.arguments = ["app-server"]
         process.standardInput = input
         process.standardOutput = output
-        process.standardError = error
+        // Protocol errors arrive as JSON-RPC responses on stdout. Discard the
+        // child's diagnostic stream so an unread stderr pipe can never block it.
+        process.standardError = FileHandle.nullDevice
 
         output.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
@@ -74,7 +90,11 @@ struct CodexAppServerClient {
         defer {
             output.fileHandleForReading.readabilityHandler = nil
             try? input.fileHandleForWriting.close()
-            if process.isRunning { process.terminate() }
+            if process.isRunning {
+                process.terminate()
+                process.waitUntilExit()
+            }
+            try? output.fileHandleForReading.close()
         }
 
         try write(
@@ -91,6 +111,11 @@ struct CodexAppServerClient {
             to: input.fileHandleForWriting
         )
         _ = try inbox.wait(for: 1, timeout: timeout)
+
+        try write(
+            ["method": "initialized", "params": [:]],
+            to: input.fileHandleForWriting
+        )
 
         try write(
             ["method": "account/rateLimits/read", "id": 2],

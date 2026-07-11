@@ -26,6 +26,36 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(snapshot.energyLevel, .energized)
     }
 
+    func testParserPrefersMainCodexBucketOverCompatibilityBucket() throws {
+        let response: [String: Any] = [
+            "result": [
+                // This compatibility field can point at a separately metered
+                // model and report 100% remaining even when Codex Settings does not.
+                "rateLimits": [
+                    "limitId": "codex_bengalfox",
+                    "primary": ["usedPercent": 0, "windowDurationMins": 300],
+                    "secondary": ["usedPercent": 0, "windowDurationMins": 10080]
+                ],
+                "rateLimitsByLimitId": [
+                    "codex": [
+                        "limitId": "codex",
+                        "primary": ["usedPercent": 5, "windowDurationMins": 300],
+                        "secondary": ["usedPercent": 3, "windowDurationMins": 10080]
+                    ],
+                    "codex_bengalfox": [
+                        "limitId": "codex_bengalfox",
+                        "primary": ["usedPercent": 0, "windowDurationMins": 300],
+                        "secondary": ["usedPercent": 0, "windowDurationMins": 10080]
+                    ]
+                ]
+            ]
+        ]
+
+        let snapshot = try QuotaParser.snapshot(from: response)
+        XCTAssertEqual(snapshot.fiveHour.remainingPercent, 95)
+        XCTAssertEqual(snapshot.weekly.remainingPercent, 97)
+    }
+
     func testOverlayGeometryKeepsPetAligned() {
         let anchor = PetAnchor(
             x: 1236, y: 492, width: 113, height: 123,
@@ -38,26 +68,27 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(frame.height, 151)
     }
 
-    func testRejectsOlderRateLimitWindow() {
-        let current = QuotaSnapshot(
-            fiveHour: QuotaWindow(usedPercent: 40, windowDurationMins: 300, resetsAt: 200),
-            weekly: QuotaWindow(usedPercent: 60, windowDurationMins: 10080, resetsAt: 500),
-            fetchedAt: Date()
+    func testQuotaSnapshotExpiresInsteadOfPresentingStaleValuesAsCurrent() {
+        let snapshot = QuotaSnapshot(
+            fiveHour: QuotaWindow(usedPercent: 5, windowDurationMins: 300, resetsAt: nil),
+            weekly: QuotaWindow(usedPercent: 3, windowDurationMins: 10080, resetsAt: nil),
+            fetchedAt: Date(timeIntervalSince1970: 100)
         )
-        let stale = QuotaSnapshot(
-            fiveHour: QuotaWindow(usedPercent: 10, windowDurationMins: 300, resetsAt: 100),
-            weekly: QuotaWindow(usedPercent: 10, windowDurationMins: 10080, resetsAt: 400),
-            fetchedAt: Date()
-        )
-        XCTAssertFalse(stale.isNotOlder(than: current))
-        XCTAssertTrue(current.isNotOlder(than: stale))
+        XCTAssertTrue(snapshot.isFresh(at: Date(timeIntervalSince1970: 129), maxAge: 30))
+        XCTAssertFalse(snapshot.isFresh(at: Date(timeIntervalSince1970: 130), maxAge: 30))
+    }
 
-        let sameWindowWithClockJitter = QuotaSnapshot(
-            fiveHour: QuotaWindow(usedPercent: 41, windowDurationMins: 300, resetsAt: 199),
-            weekly: QuotaWindow(usedPercent: 61, windowDurationMins: 10080, resetsAt: 499),
-            fetchedAt: Date()
-        )
-        XCTAssertTrue(sameWindowWithClockJitter.isNotOlder(than: current))
+    func testParserRejectsKnownModelBucketWhenMainCodexBucketIsMissing() {
+        let response: [String: Any] = [
+            "result": [
+                "rateLimits": [
+                    "limitId": "codex_bengalfox",
+                    "primary": ["usedPercent": 0, "windowDurationMins": 300],
+                    "secondary": ["usedPercent": 0, "windowDurationMins": 10080]
+                ]
+            ]
+        ]
+        XCTAssertThrowsError(try QuotaParser.snapshot(from: response))
     }
 
     func testEnergyPackSwitchesSelectedPetAndRestoresBase() throws {

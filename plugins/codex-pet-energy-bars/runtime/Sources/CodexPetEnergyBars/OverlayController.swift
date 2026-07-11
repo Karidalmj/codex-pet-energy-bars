@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 
 final class OverlayController: NSObject, NSApplicationDelegate {
+    private static let staleSnapshotInterval: TimeInterval = 30
     private let stateReader = CodexStateReader()
     private let energyPackManager = EnergyPackManager()
     private var panel: NSPanel!
@@ -95,16 +96,21 @@ final class OverlayController: NSObject, NSApplicationDelegate {
                 let snapshot = try CodexAppServerClient().fetchRateLimits()
                 DispatchQueue.main.async {
                     defer { self?.isRefreshingQuota = false }
-                    if let previous = self?.lastSnapshot, !snapshot.isNotOlder(than: previous) {
-                        return
-                    }
                     self?.lastSnapshot = snapshot
                     self?.overlayView.snapshot = snapshot
                     self?.energyPackManager.apply(level: snapshot.energyLevel)
                 }
             } catch {
                 fputs("codex-pet-energy-bars: \(error.localizedDescription)\n", stderr)
-                DispatchQueue.main.async { self?.isRefreshingQuota = false }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isRefreshingQuota = false
+                    if let snapshot = self.lastSnapshot,
+                       !snapshot.isFresh(maxAge: Self.staleSnapshotInterval) {
+                        self.lastSnapshot = nil
+                        self.overlayView.snapshot = nil
+                    }
+                }
             }
         }
     }

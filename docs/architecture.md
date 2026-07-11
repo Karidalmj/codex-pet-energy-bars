@@ -17,9 +17,9 @@ Codex global state ── pet anchor + visibility ───────┤
 
 ## Quota source
 
-The companion starts the locally installed `codex app-server`, completes its initialization handshake, then calls `account/rateLimits/read`. The shorter window is assigned to 5H and the longer window to W, avoiding a brittle dependency on primary/secondary naming.
+The companion starts the locally installed `codex app-server`, completes its initialization handshake, then calls `account/rateLimits/read`. If Codex returns multiple independently metered buckets, the companion explicitly selects `rateLimitsByLimitId.codex`, the same main bucket displayed in Codex Settings, instead of the compatibility bucket that can represent another model. The shorter window is assigned to 5H and the longer window to W, avoiding a brittle dependency on primary/secondary naming.
 
-Quota is refreshed every ten seconds. Requests never overlap, and a response with an older reset window cannot replace a newer snapshot. Failure leaves the latest valid snapshot visible and writes a diagnostic message to the companion log.
+Quota is refreshed every ten seconds. Requests never overlap, transient failures are retried once, and every successful main-bucket response replaces the previous snapshot. Model-specific compatibility responses are rejected rather than displayed. The app-server handshake is completed for every read and the child process is fully reaped afterward. A short failure leaves the latest valid snapshot visible; after 30 seconds without authoritative data, the values change to `—` instead of presenting stale percentages as current.
 
 ## Position source
 
