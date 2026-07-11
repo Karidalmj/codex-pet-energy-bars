@@ -23,6 +23,15 @@ struct QuotaSnapshot: Equatable, Codable {
         now.timeIntervalSince(fetchedAt) < maxAge
     }
 
+    func representsSameWindows(as other: QuotaSnapshot) -> Bool {
+        fiveHour.resetsAt == other.fiveHour.resetsAt
+            && weekly.resetsAt == other.weekly.resetsAt
+    }
+
+    func doesNotRegress(from other: QuotaSnapshot) -> Bool {
+        fiveHour.usedPercent >= other.fiveHour.usedPercent
+            && weekly.usedPercent >= other.weekly.usedPercent
+    }
 }
 
 enum EnergyLevel: Int, CaseIterable, Codable {
@@ -81,31 +90,20 @@ enum QuotaParser {
         return QuotaSnapshot(fiveHour: fiveHour, weekly: weekly, fetchedAt: now)
     }
 
-    /// Codex can return multiple independently metered buckets. The settings
-    /// screen shows the main `codex` bucket, while the backward-compatible
-    /// `rateLimits` field can reflect another active model (for example Spark).
-    /// Prefer the explicitly keyed main bucket so the overlay matches Settings.
+    /// Codex Settings renders only the root `rateLimits` snapshot. Do the same:
+    /// a keyed bucket can be refreshed on a different cadence and briefly
+    /// disagree with the visible Settings UI.
     private static func codexLimits(from result: [String: Any]) -> [String: Any]? {
-        if let buckets = result["rateLimitsByLimitId"] as? [String: Any] {
-            if let main = buckets["codex"] as? [String: Any] {
-                return main
-            }
-            for case let bucket as [String: Any] in buckets.values {
-                if bucket["limitId"] as? String == "codex" {
-                    return bucket
+        if let root = result["rateLimits"] as? [String: Any] {
+            if let limitID = root["limitId"] as? String {
+                if limitID == "codex" {
+                    return root
                 }
+            } else {
+                return root
             }
         }
-        guard let fallback = result["rateLimits"] as? [String: Any] else {
-            return nil
-        }
-        // Older Codex versions may only expose the compatibility field. It is
-        // safe when unlabelled or explicitly the main bucket, but never let a
-        // known model-specific bucket seed the W/5H display.
-        if let limitID = fallback["limitId"] as? String, limitID != "codex" {
-            return nil
-        }
-        return fallback
+        return nil
     }
 
     private static func parseWindow(_ value: [String: Any], name: String) throws -> QuotaWindow {
@@ -134,6 +132,7 @@ enum QuotaError: LocalizedError {
     case launchFailed(String)
     case timeout
     case invalidResponse(String)
+    case unstableSnapshot
 
     var errorDescription: String? {
         switch self {
@@ -145,6 +144,8 @@ enum QuotaError: LocalizedError {
             "Timed out waiting for Codex app-server."
         case .invalidResponse(let message):
             "Invalid Codex rate-limit response: \(message)"
+        case .unstableSnapshot:
+            "Codex returned inconsistent rate-limit snapshots; keeping the last confirmed values."
         }
     }
 }

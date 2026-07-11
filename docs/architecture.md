@@ -17,9 +17,9 @@ Codex global state ── pet anchor + visibility ───────┤
 
 ## Quota source
 
-The companion starts the locally installed `codex app-server`, completes its initialization handshake, then calls `account/rateLimits/read`. If Codex returns multiple independently metered buckets, the companion explicitly selects `rateLimitsByLimitId.codex`, the same main bucket displayed in Codex Settings, instead of the compatibility bucket that can represent another model. The shorter window is assigned to 5H and the longer window to W, avoiding a brittle dependency on primary/secondary naming.
+The companion starts one long-lived local `codex app-server`, completes its initialization handshake once, then reuses that session for `account/rateLimits/read`. It accepts only the root `rateLimits` snapshot rendered by Codex Settings and rejects named or keyed model buckets. The shorter window is assigned to 5H and the longer window to W, avoiding a brittle dependency on primary/secondary naming.
 
-Quota is refreshed every ten seconds. Requests never overlap, transient failures are retried once, and every successful main-bucket response replaces the previous snapshot. Model-specific compatibility responses are rejected rather than displayed. The app-server handshake is completed for every read and the child process is fully reaped afterward. A short failure leaves the latest valid snapshot visible; after 30 seconds without authoritative data, the values change to `—` instead of presenting stale percentages as current.
+Quota is refreshed every 60 seconds, matching Codex Settings. Requests never overlap and transient failures are retried once on the existing session. Within one reset window, used quota may only increase. A changed reset window must appear in three consecutive reads before it can replace the accepted snapshot; this filters the intermittent 2/0 response that otherwise appears as 98/100. The long-lived child is restarted only when its connection fails and is fully reaped on restart or exit. A short failure leaves the latest valid snapshot visible; after two missed refresh cycles without authoritative data, the values change to `—` instead of presenting stale percentages indefinitely.
 
 ## Position source
 

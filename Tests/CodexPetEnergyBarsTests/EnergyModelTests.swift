@@ -26,7 +26,7 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(snapshot.energyLevel, .energized)
     }
 
-    func testParserPrefersMainCodexBucketOverCompatibilityBucket() throws {
+    func testParserRejectsAnotherModelEvenWhenKeyedCodexBucketExists() {
         let response: [String: Any] = [
             "result": [
                 // This compatibility field can point at a separately metered
@@ -45,6 +45,27 @@ final class EnergyModelTests: XCTestCase {
                     "codex_bengalfox": [
                         "limitId": "codex_bengalfox",
                         "primary": ["usedPercent": 0, "windowDurationMins": 300],
+                        "secondary": ["usedPercent": 0, "windowDurationMins": 10080]
+                    ]
+                ]
+            ]
+        ]
+
+        XCTAssertThrowsError(try QuotaParser.snapshot(from: response))
+    }
+
+    func testParserPrefersSettingsRootWhenMultiBucketMapBrieflyDisagrees() throws {
+        let response: [String: Any] = [
+            "result": [
+                "rateLimits": [
+                    "limitId": "codex",
+                    "primary": ["usedPercent": 5, "windowDurationMins": 300],
+                    "secondary": ["usedPercent": 3, "windowDurationMins": 10080]
+                ],
+                "rateLimitsByLimitId": [
+                    "codex": [
+                        "limitId": "codex",
+                        "primary": ["usedPercent": 1, "windowDurationMins": 300],
                         "secondary": ["usedPercent": 0, "windowDurationMins": 10080]
                     ]
                 ]
@@ -74,8 +95,38 @@ final class EnergyModelTests: XCTestCase {
             weekly: QuotaWindow(usedPercent: 3, windowDurationMins: 10080, resetsAt: nil),
             fetchedAt: Date(timeIntervalSince1970: 100)
         )
-        XCTAssertTrue(snapshot.isFresh(at: Date(timeIntervalSince1970: 129), maxAge: 30))
-        XCTAssertFalse(snapshot.isFresh(at: Date(timeIntervalSince1970: 130), maxAge: 30))
+        XCTAssertTrue(snapshot.isFresh(at: Date(timeIntervalSince1970: 219), maxAge: 120))
+        XCTAssertFalse(snapshot.isFresh(at: Date(timeIntervalSince1970: 220), maxAge: 120))
+    }
+
+    func testSnapshotContinuityRejectsTheIntermittentResetWindow() {
+        let accepted = QuotaSnapshot(
+            fiveHour: QuotaWindow(usedPercent: 58, windowDurationMins: 300, resetsAt: 1_783_742_600),
+            weekly: QuotaWindow(usedPercent: 9, windowDurationMins: 10080, resetsAt: 1_784_329_400),
+            fetchedAt: Date()
+        )
+        let next = QuotaSnapshot(
+            fiveHour: QuotaWindow(usedPercent: 59, windowDurationMins: 300, resetsAt: 1_783_742_600),
+            weekly: QuotaWindow(usedPercent: 9, windowDurationMins: 10080, resetsAt: 1_784_329_400),
+            fetchedAt: Date()
+        )
+        let intermittent = QuotaSnapshot(
+            fiveHour: QuotaWindow(usedPercent: 2, windowDurationMins: 300, resetsAt: 1_783_747_886),
+            weekly: QuotaWindow(usedPercent: 0, windowDurationMins: 10080, resetsAt: 1_784_334_686),
+            fetchedAt: Date()
+        )
+        let regressedSameWindow = QuotaSnapshot(
+            fiveHour: QuotaWindow(usedPercent: 57, windowDurationMins: 300, resetsAt: 1_783_742_600),
+            weekly: QuotaWindow(usedPercent: 8, windowDurationMins: 10080, resetsAt: 1_784_329_400),
+            fetchedAt: Date()
+        )
+
+        XCTAssertTrue(next.representsSameWindows(as: accepted))
+        XCTAssertTrue(next.doesNotRegress(from: accepted))
+        XCTAssertFalse(intermittent.representsSameWindows(as: accepted))
+        XCTAssertFalse(intermittent.doesNotRegress(from: accepted))
+        XCTAssertTrue(regressedSameWindow.representsSameWindows(as: accepted))
+        XCTAssertFalse(regressedSameWindow.doesNotRegress(from: accepted))
     }
 
     func testParserRejectsKnownModelBucketWhenMainCodexBucketIsMissing() {

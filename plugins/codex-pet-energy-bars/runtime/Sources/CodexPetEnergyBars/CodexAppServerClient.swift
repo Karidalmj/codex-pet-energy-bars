@@ -37,8 +37,26 @@ final class JSONLineInbox: @unchecked Sendable {
     }
 }
 
-struct CodexAppServerClient {
+private final class AppServerSession {
+    let process: Process
+    let input: Pipe
+    let output: Pipe
+    let inbox: JSONLineInbox
+
+    init(process: Process, input: Pipe, output: Pipe, inbox: JSONLineInbox) {
+        self.process = process
+        self.input = input
+        self.output = output
+        self.inbox = inbox
+    }
+}
+
+final class CodexAppServerClient: @unchecked Sendable {
     let codexBinary: URL
+    private let lock = NSLock()
+    private var session: AppServerSession?
+    private var nextRequestID = 2
+    private var lastAcceptedSnapshot: QuotaSnapshot?
 
     init(environment: [String: String] = ProcessInfo.processInfo.environment) throws {
         guard let binary = Self.findCodexBinary(environment: environment) else {
@@ -47,13 +65,28 @@ struct CodexAppServerClient {
         codexBinary = binary
     }
 
+    deinit {
+        lock.lock()
+        stopSession()
+        lock.unlock()
+    }
+
     func fetchRateLimits(timeout: TimeInterval = 12) throws -> QuotaSnapshot {
+        lock.lock()
+        defer { lock.unlock() }
+
         var lastError: Error = QuotaError.timeout
         for attempt in 0..<2 {
             do {
-                return try fetchRateLimitsOnce(timeout: timeout)
+                try ensureSession(timeout: timeout)
+                let snapshot = try fetchStableSnapshot(timeout: timeout)
+                lastAcceptedSnapshot = snapshot
+                return snapshot
             } catch {
                 lastError = error
+                if shouldRestartSession(after: error) {
+                    stopSession()
+                }
                 if attempt == 0 {
                     Thread.sleep(forTimeInterval: 0.35)
                 }
@@ -62,7 +95,12 @@ struct CodexAppServerClient {
         throw lastError
     }
 
-    private func fetchRateLimitsOnce(timeout: TimeInterval) throws -> QuotaSnapshot {
+    private func ensureSession(timeout: TimeInterval) throws {
+        if let session, session.process.isRunning {
+            return
+        }
+        stopSession()
+
         let process = Process()
         let input = Pipe()
         let output = Pipe()
@@ -84,48 +122,133 @@ struct CodexAppServerClient {
         do {
             try process.run()
         } catch {
+            output.fileHandleForReading.readabilityHandler = nil
             throw QuotaError.launchFailed(error.localizedDescription)
         }
 
-        defer {
-            output.fileHandleForReading.readabilityHandler = nil
-            try? input.fileHandleForWriting.close()
-            if process.isRunning {
-                process.terminate()
-                process.waitUntilExit()
+        session = AppServerSession(process: process, input: input, output: output, inbox: inbox)
+        nextRequestID = 2
+
+        do {
+            try write(
+                [
+                    "method": "initialize",
+                    "id": 1,
+                    "params": [
+                        "clientInfo": [
+                            "name": "codex-pet-energy-bars",
+                            "version": "0.1.0"
+                        ]
+                    ]
+                ],
+                to: input.fileHandleForWriting
+            )
+            _ = try inbox.wait(for: 1, timeout: timeout)
+
+            try write(
+                ["method": "initialized", "params": [:]],
+                to: input.fileHandleForWriting
+            )
+        } catch {
+            stopSession()
+            throw error
+        }
+    }
+
+    private func fetchStableSnapshot(timeout: TimeInterval) throws -> QuotaSnapshot {
+        let first = try requestSnapshot(timeout: timeout)
+
+        if let accepted = lastAcceptedSnapshot {
+            if first.representsSameWindows(as: accepted) {
+                if first.doesNotRegress(from: accepted) {
+                    return first
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+                let confirmation = try requestSnapshot(timeout: timeout)
+                if confirmation.representsSameWindows(as: accepted),
+                   confirmation.doesNotRegress(from: accepted) {
+                    return confirmation
+                }
+                throw QuotaError.unstableSnapshot
             }
-            try? output.fileHandleForReading.close()
+
+            // A real reset remains visible on the next reads. The intermittent
+            // startup/backend snapshot that caused 99/100 flips does not.
+            var candidate = first
+            for _ in 0..<2 {
+                Thread.sleep(forTimeInterval: 0.25)
+                let confirmation = try requestSnapshot(timeout: timeout)
+                if confirmation.representsSameWindows(as: accepted),
+                   confirmation.doesNotRegress(from: accepted) {
+                    return confirmation
+                }
+                guard confirmation.representsSameWindows(as: candidate) else {
+                    throw QuotaError.unstableSnapshot
+                }
+                candidate = confirmation
+            }
+            return candidate
         }
 
-        try write(
-            [
-                "method": "initialize",
-                "id": 1,
-                "params": [
-                    "clientInfo": [
-                        "name": "codex-pet-energy-bars",
-                        "version": "0.1.0"
-                    ]
-                ]
-            ],
-            to: input.fileHandleForWriting
-        )
-        _ = try inbox.wait(for: 1, timeout: timeout)
+        // On first launch, require three consecutive reads from the same reset
+        // windows before showing percentages. This prevents an isolated 2/0
+        // response from becoming the initial state.
+        var candidate = first
+        var consecutiveReadCount = 1
+        for _ in 0..<8 {
+            Thread.sleep(forTimeInterval: 0.2)
+            let next = try requestSnapshot(timeout: timeout)
+            if next.representsSameWindows(as: candidate), next.doesNotRegress(from: candidate) {
+                consecutiveReadCount += 1
+                if consecutiveReadCount == 3 {
+                    return next
+                }
+            } else {
+                consecutiveReadCount = 1
+            }
+            candidate = next
+        }
+        throw QuotaError.unstableSnapshot
+    }
+
+    private func requestSnapshot(timeout: TimeInterval) throws -> QuotaSnapshot {
+        guard let session, session.process.isRunning else {
+            throw QuotaError.launchFailed("Codex app-server session ended")
+        }
+        let requestID = nextRequestID
+        nextRequestID += 1
 
         try write(
-            ["method": "initialized", "params": [:]],
-            to: input.fileHandleForWriting
+            ["method": "account/rateLimits/read", "id": requestID],
+            to: session.input.fileHandleForWriting
         )
-
-        try write(
-            ["method": "account/rateLimits/read", "id": 2],
-            to: input.fileHandleForWriting
-        )
-        let response = try inbox.wait(for: 2, timeout: timeout)
+        let response = try session.inbox.wait(for: requestID, timeout: timeout)
         if let error = response["error"] {
             throw QuotaError.invalidResponse(String(describing: error))
         }
         return try QuotaParser.snapshot(from: response)
+    }
+
+    private func shouldRestartSession(after error: Error) -> Bool {
+        guard let quotaError = error as? QuotaError else { return true }
+        switch quotaError {
+        case .invalidResponse, .unstableSnapshot:
+            return false
+        case .codexBinaryNotFound, .launchFailed, .timeout:
+            return true
+        }
+    }
+
+    private func stopSession() {
+        guard let session else { return }
+        self.session = nil
+        session.output.fileHandleForReading.readabilityHandler = nil
+        try? session.input.fileHandleForWriting.close()
+        if session.process.isRunning {
+            session.process.terminate()
+            session.process.waitUntilExit()
+        }
+        try? session.output.fileHandleForReading.close()
     }
 
     private func write(_ object: [String: Any], to handle: FileHandle) throws {

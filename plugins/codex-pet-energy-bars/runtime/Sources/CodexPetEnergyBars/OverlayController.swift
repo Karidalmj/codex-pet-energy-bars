@@ -2,9 +2,11 @@ import AppKit
 import Foundation
 
 final class OverlayController: NSObject, NSApplicationDelegate {
-    private static let staleSnapshotInterval: TimeInterval = 30
+    private static let quotaRefreshInterval: TimeInterval = 60
+    private static let staleSnapshotInterval: TimeInterval = 120
     private let stateReader = CodexStateReader()
     private let energyPackManager = EnergyPackManager()
+    private var quotaClient: CodexAppServerClient?
     private var panel: NSPanel!
     private var overlayView: EnergyOverlayView!
     private var quotaTimer: Timer?
@@ -32,6 +34,9 @@ final class OverlayController: NSObject, NSApplicationDelegate {
             )
         } else {
             mockSnapshot = nil
+        }
+        if mockSnapshot == nil {
+            quotaClient = try? CodexAppServerClient()
         }
         super.init()
     }
@@ -66,7 +71,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         }
         RunLoop.main.add(trackingTimer, forMode: .common)
         positionTimer = trackingTimer
-        quotaTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+        quotaTimer = Timer.scheduledTimer(withTimeInterval: Self.quotaRefreshInterval, repeats: true) { [weak self] _ in
             self?.refreshQuota()
         }
     }
@@ -90,10 +95,14 @@ final class OverlayController: NSObject, NSApplicationDelegate {
 
     private func refreshQuota() {
         guard mockSnapshot == nil, !isRefreshingQuota else { return }
+        guard let quotaClient else {
+            fputs("codex-pet-energy-bars: could not initialize Codex quota client\n", stderr)
+            return
+        }
         isRefreshingQuota = true
         DispatchQueue.global(qos: .utility).async { [weak self] in
             do {
-                let snapshot = try CodexAppServerClient().fetchRateLimits()
+                let snapshot = try quotaClient.fetchRateLimits()
                 DispatchQueue.main.async {
                     defer { self?.isRefreshingQuota = false }
                     self?.lastSnapshot = snapshot
