@@ -37,7 +37,7 @@ The first GitHub installation asks independently for the W and Today colors. Mar
 
 ## Frame-by-frame position tracking
 
-Codex persists pet visibility and anchor geometry in `~/.codex/.codex-global-state.json`. The companion also finds the live Codex pet window so dragging does not wait for a delayed persisted-state write.
+Codex persists pet visibility and anchor geometry in `~/.codex/.codex-global-state.json`. The companion also finds the live Codex pet window so dragging does not wait for a delayed persisted-state write. The live anchor is derived from the window origin plus the mascot's stable in-window offset; the duplicated absolute anchor is only a fallback. This avoids a one-frame double movement when Codex persists the window and anchor fields on adjacent drag frames.
 
 While the pet is visible, the overlay samples the live position at 60 FPS. Electron top-left coordinates are converted to AppKit bottom-left coordinates, and every horizontal or vertical pet delta is applied one-for-one to the overlay frame. The bar window therefore moves with the pet throughout a drag rather than jumping to the final position afterward.
 

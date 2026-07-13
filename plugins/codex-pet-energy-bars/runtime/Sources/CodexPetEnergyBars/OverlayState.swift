@@ -54,18 +54,50 @@ struct CodexStateReader {
             size: NSSize(width: storedWindowWidth, height: storedWindowHeight),
             nearest: NSPoint(x: storedWindowX, y: storedWindowY)
         )
-        let liveWindowX = liveOrigin.map { Double($0.x) } ?? storedWindowX
-        let liveWindowY = liveOrigin.map { Double($0.y) } ?? storedWindowY
-        let x = storedAnchorX + liveWindowX - storedWindowX
-        let y = storedAnchorY + liveWindowY - storedWindowY
+        let mascot = bounds["mascot"] as? [String: Any]
+        let mascotOffset = Self.point(
+            x: mascot?["left"],
+            y: mascot?["top"]
+        )
+        let resolvedOrigin = Self.resolvedAnchorOrigin(
+            storedWindowOrigin: NSPoint(x: storedWindowX, y: storedWindowY),
+            storedAnchorOrigin: NSPoint(x: storedAnchorX, y: storedAnchorY),
+            mascotOffset: mascotOffset,
+            liveWindowOrigin: liveOrigin
+        )
         return PetOverlayState(
             isOpen: isOpen,
             anchor: PetAnchor(
-                x: x, y: y, width: width, height: height,
+                x: resolvedOrigin.x, y: resolvedOrigin.y, width: width, height: height,
                 displayX: displayX, displayY: displayY,
                 displayWidth: displayWidth, displayHeight: displayHeight
             )
         )
+    }
+
+    /// The mascot offset is stable inside the draggable pet window. Prefer it
+    /// over the duplicated absolute anchor, because Codex can persist the
+    /// window and anchor fields on adjacent frames while a drag is in flight.
+    static func resolvedAnchorOrigin(
+        storedWindowOrigin: NSPoint,
+        storedAnchorOrigin: NSPoint,
+        mascotOffset: NSPoint?,
+        liveWindowOrigin: NSPoint?
+    ) -> NSPoint {
+        let windowOrigin = liveWindowOrigin ?? storedWindowOrigin
+        let offset = mascotOffset ?? NSPoint(
+            x: storedAnchorOrigin.x - storedWindowOrigin.x,
+            y: storedAnchorOrigin.y - storedWindowOrigin.y
+        )
+        return NSPoint(
+            x: windowOrigin.x + offset.x,
+            y: windowOrigin.y + offset.y
+        )
+    }
+
+    private static func point(x: Any?, y: Any?) -> NSPoint? {
+        guard let x = number(x), let y = number(y) else { return nil }
+        return NSPoint(x: x, y: y)
     }
 
     private static func number(_ value: Any?) -> Double? {
