@@ -1,47 +1,18 @@
-# Codex Pet Energy Bars
+# Codex 宠物周额度血条
 
-Add live Codex weekly quota and Today token usage to the pet you already use.
+把 Codex 的周额度和今日 Token 使用量显示在你当前使用的宠物头顶。
 
-- **W** — remaining weekly quota.
-- **Today** — tokens recorded by Codex on this Mac since local midnight, displayed in millions (`M`).
-- **One compact row** — a purple weekly bar on the left and orange Today usage on the right.
-- **Your colors** — choose separate colors for W and Today during installation.
-- **Frame-by-frame dragging** — a transparent, click-through overlay follows the live pet window at 60 FPS.
+## 安装
 
-The plugin uses the authenticated local Codex app-server. It needs no `OPENAI_API_KEY`, stores no credentials, and makes no network request of its own.
+安装前请确认：
 
-## Bring your own pet
+- 使用 macOS 13 或更高版本。
+- 已登录 Codex 桌面端。
+- 已在 Codex 中开启并选择一只宠物。
 
-This repository intentionally ships no pet artwork, spritesheet, pet manifest, mascot preview, or built-in pet selection. Installation adds only the quota overlay to whichever Codex pet the user already selected. It does not create, replace, or select a pet.
+### 从 GitHub 安装
 
-Optional private energy packs already installed on a user's computer can react to the weekly level in three clear bands, but they remain local and are not part of this GitHub project:
-
-- **70%–100%:** lively and alert.
-- **30%–70%:** calm and mildly drowsy.
-- **0%–30%:** curled up and nearly asleep.
-
-The public plugin keeps compatibility with older five-level private packs by mapping the three bands to their high, middle, and low assets.
-
-## Color selection
-
-The installer asks separately for the W and Today colors. Available presets are Purple, Orange, Blue, Teal, Green, Pink, Red, and Gold. Clone-based installation also accepts any six-digit hex color.
-
-Defaults are purple `#8C5CF5` for W and orange `#F57D14` for Today. The selection is saved at:
-
-```text
-~/.local/share/codex-pet-energy-bars/config/colors.json
-```
-
-## Requirements
-
-- macOS 13 or newer
-- Codex desktop or ChatGPT desktop with Codex signed in
-- Swift 5.9 or newer for source installation
-- The Codex pet overlay enabled
-
-## Install from GitHub
-
-Use a shallow clone so only the current pet-free release is downloaded:
+打开终端，依次运行：
 
 ```sh
 git clone --depth 1 https://github.com/Karidalmj/codex-pet-energy-bars.git
@@ -49,112 +20,34 @@ cd codex-pet-energy-bars
 ./scripts/install.sh
 ```
 
-The installer asks for the W color and then the Today color before starting the companion. The overlay attaches to the currently selected pet automatically.
+安装过程中会分别选择周额度和今日 Token 的颜色。默认颜色是：
 
-## Install as a Codex marketplace
+- 周额度：紫色
+- 今日 Token：橙色
+
+### 作为 Codex 插件安装
 
 ```sh
 codex plugin marketplace add Karidalmj/codex-pet-energy-bars
 codex plugin add codex-pet-energy-bars@codex-pet-energy-bars
 ```
 
-On the first Codex startup or resume, the plugin opens two native macOS color choices and then installs the companion. Automated or headless installation falls back to the purple/orange defaults.
+安装完成后，血条会自动出现在当前宠物的耳朵上方，不需要填写 API Key。
 
-For the current local checkout:
+## 最终效果
 
-```sh
-codex plugin marketplace add "$PWD"
-codex plugin add codex-pet-energy-bars@codex-pet-energy-bars
+```text
+W   [█████████░] 97%        Today
+                              8.72M
+
+             你的宠物
 ```
 
-## Change colors later
-
-From a clone, reopen the two interactive choices:
-
-```sh
-./plugins/codex-pet-energy-bars/scripts/configure-colors.sh --prompt
-```
-
-Or set exact colors directly:
-
-```sh
-./plugins/codex-pet-energy-bars/scripts/configure-colors.sh \
-  --week "#4C9AFF" \
-  --today "#35C759"
-```
-
-The running overlay restarts automatically after this script saves a new selection.
-
-## Useful commands
-
-Read the authoritative quota snapshot:
-
-```sh
-~/.local/share/codex-pet-energy-bars/bin/codex-pet-energy-bars --once
-```
-
-Show the saved colors:
-
-```sh
-~/.local/share/codex-pet-energy-bars/bin/codex-pet-energy-bars --show-colors
-```
-
-Inspect the locally recorded token total for today:
-
-```sh
-~/.local/share/codex-pet-energy-bars/bin/codex-pet-energy-bars --today-tokens
-```
-
-Restart the overlay:
-
-```sh
-launchctl kickstart -k "gui/$(id -u)/com.codex.pet-energy-bars"
-```
-
-Uninstall the visual companion:
-
-```sh
-./scripts/uninstall.sh
-```
-
-## Privacy and behavior
-
-- Reads the single weekly window from `account/rateLimits/read` on the authenticated local Codex app-server.
-- Reads only `token_count` metadata from active and archived local Codex session JSONL files to calculate Today; it never reads prompt or response text.
-- Today is a machine-local count from local 00:00 through the current moment, not an account-wide total from other computers or devices.
-- It matches the CodexQuota desktop widget's backend: sum `last_token_usage.total_tokens` and deduplicate by timestamp, per-request tokens, cumulative tokens, and limit ID.
-- Uses the same root quota snapshot and 60-second refresh cadence as Codex Settings.
-- Rejects intermittent weekly reset-window jumps instead of flashing incorrect 99/100 values.
-- Replaces percentages with `—` after authoritative quota data becomes stale.
-- Reads the pet bounds from `~/.codex/.codex-global-state.json` and the live pet window position.
-- Tracks the pet at 60 FPS so horizontal and vertical drag deltas are applied one-for-one.
-- Draws in a separate transparent, shadow-free, mouse-pass-through window.
-- Places the W bar and Today value in one compact row above the pet while preserving exact pet alignment during dragging.
-- Installs no pet files and does not change `selected-avatar-id` in a fresh installation.
-- Switches an already-installed private energy pack through three distinct weekly-energy bands without creating extra pet entries.
-- Does not patch, inject into, or modify the Codex application bundle.
-
-## Develop and test
-
-```sh
-swift test
-swift run codex-pet-energy-bars --once
-swift run codex-pet-energy-bars --today-tokens
-swift run codex-pet-energy-bars --mock-week-used 45
-swift run codex-pet-energy-bars --render-preview /tmp/quota-bars.png
-```
-
-`scripts/build-energy-pack.py` remains available as an optional developer tool for user-owned local packs. The repository contains no input pet art or generated pet output.
-
-## Project layout
-
-- `plugins/codex-pet-energy-bars/runtime/` — native macOS companion and quota client
-- `plugins/codex-pet-energy-bars/scripts/configure-colors.sh` — first-run and later color selection
-- `Tests/` — quota parsing, daily-token aggregation, colors, three energy thresholds, legacy-pack compatibility, and 60 FPS tracking tests
-- `plugins/` — Codex plugin, management skill, and startup hook
-- `.agents/plugins/marketplace.json` — marketplace catalog
-- `scripts/` — install, launch, optional pack builder, and uninstall helpers
-
-## License
-
-MIT
+- 左侧只有一根周额度血条，显示剩余百分比。
+- 右侧显示从本地当天零点到现在记录的 Token 使用量，单位为 M。
+- 两项内容始终固定在宠物耳朵上方，不会遮住宠物身体。
+- 拖动宠物时，显示内容会以 60 FPS 跟随移动。
+- 窗口透明、没有阴影，也不会挡住鼠标操作。
+- 用户可以在安装时自定义两项内容的颜色。
+- 项目不包含任何宠物图片，只会把显示能力安装到用户自己的宠物上。
+- 如果用户已经安装了支持状态变化的本地宠物包，宠物会随周额度在活泼、微困、欲睡三种状态之间变化。

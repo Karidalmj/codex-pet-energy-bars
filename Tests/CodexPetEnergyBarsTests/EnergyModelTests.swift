@@ -163,6 +163,30 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(OverlayController.petTrackingFramesPerSecond, 60)
     }
 
+    func testMascotOffsetKeepsBarsAbovePetWhenPersistedDragFieldsUpdateOutOfStep() {
+        let resolved = CodexStateReader.resolvedAnchorOrigin(
+            storedWindowOrigin: NSPoint(x: 1_000, y: 400),
+            // The absolute anchor has already moved, while the stored window
+            // origin still belongs to the previous drag frame.
+            storedAnchorOrigin: NSPoint(x: 1_263, y: 658),
+            mascotOffset: NSPoint(x: 223, y: 198),
+            liveWindowOrigin: NSPoint(x: 1_040, y: 460)
+        )
+
+        XCTAssertEqual(resolved, NSPoint(x: 1_263, y: 658))
+    }
+
+    func testAnchorResolutionFallsBackToStoredAnchorOffset() {
+        let resolved = CodexStateReader.resolvedAnchorOrigin(
+            storedWindowOrigin: NSPoint(x: 1_000, y: 400),
+            storedAnchorOrigin: NSPoint(x: 1_223, y: 598),
+            mascotOffset: nil,
+            liveWindowOrigin: NSPoint(x: 1_040, y: 460)
+        )
+
+        XCTAssertEqual(resolved, NSPoint(x: 1_263, y: 658))
+    }
+
     func testUsageTextFormatsMillions() {
         XCTAssertEqual(UsageFooterFormatter.dailyTokensText(1_234_567), "Today 1.23M")
         XCTAssertEqual(UsageFooterFormatter.dailyTokensText(423_545_334), "Today 423.55M")
