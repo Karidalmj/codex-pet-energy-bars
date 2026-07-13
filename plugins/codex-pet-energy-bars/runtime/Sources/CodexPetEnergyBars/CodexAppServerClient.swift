@@ -190,9 +190,9 @@ final class CodexAppServerClient: @unchecked Sendable {
             return candidate
         }
 
-        // On first launch, require three consecutive reads from the same reset
-        // windows before showing percentages. This prevents an isolated 2/0
-        // response from becoming the initial state.
+        // On first launch, require three consecutive reads from the same weekly
+        // reset window before showing a percentage. This prevents an isolated
+        // reset response from becoming the initial state.
         var candidate = first
         var consecutiveReadCount = 1
         for _ in 0..<8 {

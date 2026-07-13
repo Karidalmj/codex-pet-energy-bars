@@ -1,12 +1,11 @@
 # Codex Pet Energy Bars
 
-Add live Codex quota bars to the pet you already use.
+Add live Codex weekly quota and Today token usage to the pet you already use.
 
 - **W** — remaining weekly quota.
-- **5H** — remaining five-hour quota.
 - **Today** — tokens recorded by Codex on this Mac since local midnight, displayed in millions (`M`).
-- **5H reset** — the current five-hour quota reset time in local time.
-- **Your colors** — choose one color for each bar during installation; W, Today, 5H, and its reset time automatically use the matching color.
+- **One compact row** — a purple weekly bar on the left and orange Today usage on the right.
+- **Your colors** — choose separate colors for W and Today during installation.
 - **Frame-by-frame dragging** — a transparent, click-through overlay follows the live pet window at 60 FPS.
 
 The plugin uses the authenticated local Codex app-server. It needs no `OPENAI_API_KEY`, stores no credentials, and makes no network request of its own.
@@ -15,7 +14,7 @@ The plugin uses the authenticated local Codex app-server. It needs no `OPENAI_AP
 
 This repository intentionally ships no pet artwork, spritesheet, pet manifest, mascot preview, or built-in pet selection. Installation adds only the quota overlay to whichever Codex pet the user already selected. It does not create, replace, or select a pet.
 
-Optional private energy packs already installed on a user's computer can react to the 5H level in three clear bands, but they remain local and are not part of this GitHub project:
+Optional private energy packs already installed on a user's computer can react to the weekly level in three clear bands, but they remain local and are not part of this GitHub project:
 
 - **70%–100%:** lively and alert.
 - **30%–70%:** calm and mildly drowsy.
@@ -25,9 +24,9 @@ The public plugin keeps compatibility with older five-level private packs by map
 
 ## Color selection
 
-The installer asks separately for the W and 5H colors. Available presets are Purple, Orange, Blue, Teal, Green, Pink, Red, and Gold. Clone-based installation also accepts any six-digit hex color. The Today text inherits W's color, and the 5H reset time inherits 5H's color.
+The installer asks separately for the W and Today colors. Available presets are Purple, Orange, Blue, Teal, Green, Pink, Red, and Gold. Clone-based installation also accepts any six-digit hex color.
 
-Defaults are purple `#8C5CF5` for W and orange `#F57D14` for 5H. The selection is saved at:
+Defaults are purple `#8C5CF5` for W and orange `#F57D14` for Today. The selection is saved at:
 
 ```text
 ~/.local/share/codex-pet-energy-bars/config/colors.json
@@ -50,7 +49,7 @@ cd codex-pet-energy-bars
 ./scripts/install.sh
 ```
 
-The installer asks for the W color and then the 5H color before starting the companion. The bars attach to the currently selected pet automatically.
+The installer asks for the W color and then the Today color before starting the companion. The overlay attaches to the currently selected pet automatically.
 
 ## Install as a Codex marketplace
 
@@ -81,7 +80,7 @@ Or set exact colors directly:
 ```sh
 ./plugins/codex-pet-energy-bars/scripts/configure-colors.sh \
   --week "#4C9AFF" \
-  --five-hour "#35C759"
+  --today "#35C759"
 ```
 
 The running overlay restarts automatically after this script saves a new selection.
@@ -120,19 +119,19 @@ Uninstall the visual companion:
 
 ## Privacy and behavior
 
-- Reads `account/rateLimits/read` from the authenticated local Codex app-server for W, 5H, and the 5H reset time.
+- Reads the single weekly window from `account/rateLimits/read` on the authenticated local Codex app-server.
 - Reads only `token_count` metadata from active and archived local Codex session JSONL files to calculate Today; it never reads prompt or response text.
 - Today is a machine-local count from local 00:00 through the current moment, not an account-wide total from other computers or devices.
 - It matches the CodexQuota desktop widget's backend: sum `last_token_usage.total_tokens` and deduplicate by timestamp, per-request tokens, cumulative tokens, and limit ID.
 - Uses the same root quota snapshot and 60-second refresh cadence as Codex Settings.
-- Rejects intermittent reset-window jumps instead of flashing incorrect 99/100 values.
+- Rejects intermittent weekly reset-window jumps instead of flashing incorrect 99/100 values.
 - Replaces percentages with `—` after authoritative quota data becomes stale.
 - Reads the pet bounds from `~/.codex/.codex-global-state.json` and the live pet window position.
 - Tracks the pet at 60 FPS so horizontal and vertical drag deltas are applied one-for-one.
 - Draws in a separate transparent, shadow-free, mouse-pass-through window.
-- Places Today and the 5H reset time in a compact strip below the pet while preserving exact pet alignment during dragging.
+- Places the W bar and Today value in one compact row above the pet while preserving exact pet alignment during dragging.
 - Installs no pet files and does not change `selected-avatar-id` in a fresh installation.
-- Switches an already-installed private energy pack through three distinct 5H bands without creating extra pet entries.
+- Switches an already-installed private energy pack through three distinct weekly-energy bands without creating extra pet entries.
 - Does not patch, inject into, or modify the Codex application bundle.
 
 ## Develop and test
@@ -141,7 +140,7 @@ Uninstall the visual companion:
 swift test
 swift run codex-pet-energy-bars --once
 swift run codex-pet-energy-bars --today-tokens
-swift run codex-pet-energy-bars --mock-5h-used 85 --mock-week-used 45
+swift run codex-pet-energy-bars --mock-week-used 45
 swift run codex-pet-energy-bars --render-preview /tmp/quota-bars.png
 ```
 

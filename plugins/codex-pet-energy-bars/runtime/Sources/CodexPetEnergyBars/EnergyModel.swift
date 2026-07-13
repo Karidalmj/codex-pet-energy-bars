@@ -11,12 +11,11 @@ struct QuotaWindow: Equatable, Codable {
 }
 
 struct QuotaSnapshot: Equatable, Codable {
-    let fiveHour: QuotaWindow
     let weekly: QuotaWindow
     let fetchedAt: Date
 
     var energyLevel: EnergyLevel {
-        EnergyLevel(remainingPercent: fiveHour.remainingPercent)
+        EnergyLevel(remainingPercent: weekly.remainingPercent)
     }
 
     func isFresh(at now: Date = Date(), maxAge: TimeInterval) -> Bool {
@@ -24,13 +23,11 @@ struct QuotaSnapshot: Equatable, Codable {
     }
 
     func representsSameWindows(as other: QuotaSnapshot) -> Bool {
-        fiveHour.resetsAt == other.fiveHour.resetsAt
-            && weekly.resetsAt == other.weekly.resetsAt
+        weekly.resetsAt == other.weekly.resetsAt
     }
 
     func doesNotRegress(from other: QuotaSnapshot) -> Bool {
-        fiveHour.usedPercent >= other.fiveHour.usedPercent
-            && weekly.usedPercent >= other.weekly.usedPercent
+        weekly.usedPercent >= other.weekly.usedPercent
     }
 }
 
@@ -70,26 +67,22 @@ enum QuotaParser {
         guard
             let result = response["result"] as? [String: Any],
             let limits = codexLimits(from: result),
-            let primary = limits["primary"] as? [String: Any],
-            let secondary = limits["secondary"] as? [String: Any]
+            let primary = limits["primary"] as? [String: Any]
         else {
-            throw QuotaError.invalidResponse("Missing Codex primary or secondary rate-limit window")
+            throw QuotaError.invalidResponse("Missing Codex weekly rate-limit window")
         }
 
-        let primaryWindow = try parseWindow(primary, name: "primary")
-        let secondaryWindow = try parseWindow(secondary, name: "secondary")
-
-        let fiveHour: QuotaWindow
-        let weekly: QuotaWindow
-        if primaryWindow.windowDurationMins <= secondaryWindow.windowDurationMins {
-            fiveHour = primaryWindow
-            weekly = secondaryWindow
-        } else {
-            fiveHour = secondaryWindow
-            weekly = primaryWindow
+        var windows = [try parseWindow(primary, name: "primary")]
+        if let secondary = limits["secondary"] as? [String: Any] {
+            windows.append(try parseWindow(secondary, name: "secondary"))
+        }
+        guard let weekly = windows.max(by: {
+            $0.windowDurationMins < $1.windowDurationMins
+        }), weekly.windowDurationMins >= 10_080 else {
+            throw QuotaError.invalidResponse("Codex response has no weekly rate-limit window")
         }
 
-        return QuotaSnapshot(fiveHour: fiveHour, weekly: weekly, fetchedAt: now)
+        return QuotaSnapshot(weekly: weekly, fetchedAt: now)
     }
 
     /// Codex Settings renders only the root `rateLimits` snapshot. Do the same:

@@ -5,7 +5,7 @@ CONFIG_FILE="${CODEX_PET_COLOR_CONFIG:-$HOME/.local/share/codex-pet-energy-bars/
 LABEL="com.codex.pet-energy-bars"
 DOMAIN="gui/$(id -u)"
 DEFAULT_WEEK="#8C5CF5"
-DEFAULT_FIVE_HOUR="#F57D14"
+DEFAULT_TODAY="#F57D14"
 
 normalize_hex() {
   local raw="${1#\#}"
@@ -31,23 +31,23 @@ preset_hex() {
 }
 
 save_colors() {
-  local week five_hour config_dir temp_file
+  local week today config_dir temp_file
   week="$(normalize_hex "$1")" || {
     print -u2 -- "Invalid W color: $1 (use six-digit hex, for example #8C5CF5)."
     return 1
   }
-  five_hour="$(normalize_hex "$2")" || {
-    print -u2 -- "Invalid 5H color: $2 (use six-digit hex, for example #F57D14)."
+  today="$(normalize_hex "$2")" || {
+    print -u2 -- "Invalid Today Token color: $2 (use six-digit hex, for example #F57D14)."
     return 1
   }
   config_dir="${CONFIG_FILE:h}"
   mkdir -p "$config_dir"
   temp_file="$(mktemp "$config_dir/colors.XXXXXX")"
-  printf '{\n  "schemaVersion": 1,\n  "weeklyColor": "%s",\n  "fiveHourColor": "%s"\n}\n' \
-    "$week" "$five_hour" > "$temp_file"
+  printf '{\n  "schemaVersion": 2,\n  "todayColor": "%s",\n  "weeklyColor": "%s"\n}\n' \
+    "$today" "$week" > "$temp_file"
   chmod 600 "$temp_file"
   mv "$temp_file" "$CONFIG_FILE"
-  printf 'W=%s  5H=%s\n' "$week" "$five_hour"
+  printf 'W=%s  Today=%s\n' "$week" "$today"
 }
 
 restart_if_running() {
@@ -106,7 +106,7 @@ APPLESCRIPT
 
 mode="auto"
 week_arg=""
-five_hour_arg=""
+today_arg=""
 while (( $# > 0 )); do
   case "$1" in
     --prompt|--gui|--defaults|--show)
@@ -117,8 +117,8 @@ while (( $# > 0 )); do
       week_arg="${2:-}"
       shift 2
       ;;
-    --five-hour)
-      five_hour_arg="${2:-}"
+    --today|--five-hour)
+      today_arg="${2:-}"
       shift 2
       ;;
     *)
@@ -128,12 +128,12 @@ while (( $# > 0 )); do
   esac
 done
 
-if [[ -n "$week_arg" || -n "$five_hour_arg" ]]; then
-  [[ -n "$week_arg" && -n "$five_hour_arg" ]] || {
-    print -u2 -- "Use --week and --five-hour together."
+if [[ -n "$week_arg" || -n "$today_arg" ]]; then
+  [[ -n "$week_arg" && -n "$today_arg" ]] || {
+    print -u2 -- "Use --week and --today together."
     exit 2
   }
-  save_colors "$week_arg" "$five_hour_arg"
+  save_colors "$week_arg" "$today_arg"
   restart_if_running
   exit 0
 fi
@@ -143,18 +143,18 @@ case "$mode" in
     if [[ -f "$CONFIG_FILE" ]]; then
       sed -n '1,20p' "$CONFIG_FILE"
     else
-      save_colors "$DEFAULT_WEEK" "$DEFAULT_FIVE_HOUR"
+      save_colors "$DEFAULT_WEEK" "$DEFAULT_TODAY"
     fi
     ;;
   defaults)
-    save_colors "$DEFAULT_WEEK" "$DEFAULT_FIVE_HOUR"
+    save_colors "$DEFAULT_WEEK" "$DEFAULT_TODAY"
     restart_if_running
     ;;
   prompt)
-    print -u2 -- "Choose colors for the two quota bars / 请选择两个额度血条的颜色"
+    print -u2 -- "Choose colors for W and Today Token / 请选择周额度和今日 Token 的颜色"
     week_arg="$(prompt_color "W — weekly quota / 周额度" 1)"
-    five_hour_arg="$(prompt_color "5H — five-hour quota / 5 小时额度" 2)"
-    save_colors "$week_arg" "$five_hour_arg"
+    today_arg="$(prompt_color "Today — tokens used since midnight / 今日 Token" 2)"
+    save_colors "$week_arg" "$today_arg"
     restart_if_running
     ;;
   gui)
@@ -162,12 +162,12 @@ case "$mode" in
       typeset -a selections
       selections=("${(@s:,:)CODEX_PET_GUI_SELECTIONS}")
       week_arg="$(preset_hex "${selections[1]:-Purple}")"
-      five_hour_arg="$(preset_hex "${selections[2]:-Orange}")"
+      today_arg="$(preset_hex "${selections[2]:-Orange}")"
     else
       week_arg="$(preset_hex "$(gui_choice "Choose the W weekly quota color / 选择 W 周额度颜色" Purple)")"
-      five_hour_arg="$(preset_hex "$(gui_choice "Choose the 5H quota color / 选择 5H 额度颜色" Orange)")"
+      today_arg="$(preset_hex "$(gui_choice "Choose the Today Token color / 选择今日 Token 颜色" Orange)")"
     fi
-    save_colors "$week_arg" "$five_hour_arg"
+    save_colors "$week_arg" "$today_arg"
     restart_if_running
     ;;
   auto)
@@ -176,7 +176,7 @@ case "$mode" in
     elif [[ -t 0 && -t 1 ]]; then
       "$0" --prompt
     else
-      save_colors "$DEFAULT_WEEK" "$DEFAULT_FIVE_HOUR"
+      save_colors "$DEFAULT_WEEK" "$DEFAULT_TODAY"
     fi
     ;;
 esac

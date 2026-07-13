@@ -4,8 +4,8 @@ import Foundation
 enum PreviewRenderer {
     static func render(to outputURL: URL) throws {
         let spriteSheet = selectedPetSpritesheet().flatMap(NSImage.init(contentsOf:))
-        let cardSize = NSSize(width: 133, height: 184)
-        let levels: [Double] = [90, 70, 50, 30, 10]
+        let cardSize = NSSize(width: 133, height: 167)
+        let levels: [Double] = [95, 55, 15]
         let canvas = NSImage(size: NSSize(width: cardSize.width * CGFloat(levels.count), height: cardSize.height))
 
         canvas.lockFocus()
@@ -21,7 +21,7 @@ enum PreviewRenderer {
             let overlayOrigin = NSPoint(x: origin.x + 6, y: 6)
             let petRect = NSRect(
                 x: origin.x + 10,
-                y: overlayOrigin.y + OverlayGeometry.footerHeight,
+                y: overlayOrigin.y,
                 width: 113,
                 height: 123
             )
@@ -40,18 +40,17 @@ enum PreviewRenderer {
                     x: 0,
                     y: 0,
                     width: 121,
-                    height: 123 + OverlayGeometry.barsHeight + OverlayGeometry.footerHeight
+                    height: 123 + OverlayGeometry.barsHeight
                 )
             )
             view.petSize = NSSize(width: 113, height: 123)
             view.dailyTokens = 423_550_000
             view.snapshot = QuotaSnapshot(
-                fiveHour: QuotaWindow(
+                weekly: QuotaWindow(
                     usedPercent: 100 - remaining,
-                    windowDurationMins: 300,
-                    resetsAt: Date().addingTimeInterval(2 * 60 * 60).timeIntervalSince1970
+                    windowDurationMins: 10080,
+                    resetsAt: nil
                 ),
-                weekly: QuotaWindow(usedPercent: 37, windowDurationMins: 10080, resetsAt: nil),
                 fetchedAt: Date()
             )
             if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {

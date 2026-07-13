@@ -5,12 +5,11 @@ Codex Pet Energy Bars is an external, pet-agnostic companion. The public plugin 
 ```text
 Codex app-server ── account/rateLimits/read ──► authoritative quota model
                                                            │
-saved W/5H colors ─────────────────────────────────────────┤
+saved W/Today colors ──────────────────────────────────────┤
 local token_count metadata ── widget-compatible sum ──────┤
                                                            ▼
 Codex global state + live pet window ─────────► transparent AppKit overlay
-                                                  W bar + 5H bar
-                                             Today + 5H reset time
+                                             W bar + Today token value
                                                   60 FPS tracking
                                                            │
                                                            ▼
@@ -20,11 +19,9 @@ Codex global state + live pet window ─────────► transparent 
 
 ## Quota source
 
-The companion starts one long-lived local `codex app-server`, completes its initialization handshake once, and reuses that session for `account/rateLimits/read`. It accepts only the root `rateLimits` snapshot rendered by Codex Settings. The shorter window is assigned to 5H and the longer window to W.
+The companion starts one long-lived local `codex app-server`, completes its initialization handshake once, and reuses that session for `account/rateLimits/read`. It accepts only the root `rateLimits` snapshot rendered by Codex Settings. The current API returns one 10,080-minute window; that window is assigned to W. For compatibility with older responses that still contain two windows, the longer window is retained and the shorter one is ignored.
 
-Quota refreshes every 60 seconds, matching Codex Settings. Requests never overlap and transient failures retry once on the existing session. Within one reset window, used quota may only increase. A changed reset window must appear in three consecutive reads before replacing the accepted snapshot, which filters intermittent reset responses. After two missed refresh cycles, the displayed values change to `—` instead of presenting stale data.
-
-The 5H footer time is formatted directly from the accepted short window's `resetsAt` value in the user's local time zone.
+Quota refreshes every 60 seconds, matching Codex Settings. Requests never overlap and transient failures retry once on the existing session. Within one weekly reset window, used quota may only increase. A changed reset window must appear in three consecutive reads before replacing the accepted snapshot, which filters intermittent reset responses. After two missed refresh cycles, the displayed value changes to `—` instead of presenting stale data.
 
 ## Daily token source
 
@@ -34,9 +31,9 @@ Only events from local 00:00 through the exact read time are included. The initi
 
 ## User-selected colors
 
-The first GitHub installation asks independently for the W and 5H colors. Marketplace first-run setup uses native macOS choices; terminal installation also supports custom six-digit hex values. The result is stored in `~/.local/share/codex-pet-energy-bars/config/colors.json`.
+The first GitHub installation asks independently for the W and Today colors. Marketplace first-run setup uses native macOS choices; terminal installation also supports custom six-digit hex values. The result is stored in `~/.local/share/codex-pet-energy-bars/config/colors.json`.
 
-`EnergyColorConfiguration` validates and normalizes both colors before the overlay uses them. W, its bar, and Today share the weekly color. 5H, its bar, and the 5H reset time share the five-hour color. Invalid or missing configuration falls back to the original purple/orange palette.
+`EnergyColorConfiguration` validates and normalizes both colors before the overlay uses them. W and its bar use the weekly color; Today and its value use the Today color. Schema-one color files are migrated by treating their former five-hour color as the Today color. Invalid or missing configuration falls back to the original purple/orange palette.
 
 ## Frame-by-frame position tracking
 
@@ -46,7 +43,7 @@ While the pet is visible, the overlay samples the live position at 60 FPS. Elect
 
 ## Rendering
 
-The companion window is borderless, non-activating, transparent, shadow-free, and ignores mouse input. Its geometry reserves a small area above the pet for the two bars and a compact strip below the feet for Today and the 5H reset time. The pet's own rectangle stays exactly aligned with the native pet window. No mood layer, veil, background, or pet shadow is drawn.
+The companion window is borderless, non-activating, transparent, shadow-free, and ignores mouse input. Its geometry reserves one compact row above the pet: the W bar occupies the left column and Today occupies the right column. Nothing is drawn below the feet. The pet's own rectangle stays exactly aligned with the native pet window. No mood layer, veil, background, or pet shadow is drawn.
 
 ## Pet independence
 
@@ -54,7 +51,7 @@ The released plugin tree contains no spritesheets, pet manifests, mascot images,
 
 The runtime retains compatibility with optional energy packs already present in a user's private `~/.local/share/codex-pet-energy-bars/energy-packs` directory. The generic installer neither adds nor removes those private packs, so an existing personal setup can remain functional without distributing its pet assets through GitHub.
 
-Private packs now use three visibly distinct 5H bands: `70-100` lively, `30-69` drowsy, and `0-29` sleepy. The runtime still recognizes older five-level packs and maps the new high, middle, and low states to levels 5, 3, and 1 respectively. Asset changes keep the same stable pet ID, so Codex Settings contains one pet rather than one entry per mood.
+Private packs use three visibly distinct weekly-energy bands: `70-100` lively, `30-69` drowsy, and `0-29` sleepy. The runtime still recognizes older five-level packs and maps the new high, middle, and low states to levels 5, 3, and 1 respectively. Asset changes keep the same stable pet ID, so Codex Settings contains one pet rather than one entry per mood.
 
 ## Distribution
 

@@ -32,7 +32,7 @@ if let index = CommandLine.arguments.firstIndex(of: "--set-colors"),
    CommandLine.arguments.indices.contains(index + 2) {
     guard let colors = EnergyColorConfiguration(
         weeklyHex: CommandLine.arguments[index + 1],
-        fiveHourHex: CommandLine.arguments[index + 2]
+        todayHex: CommandLine.arguments[index + 2]
     ) else {
         fputs("Colors must be six-digit hex values such as #8C5CF5.\n", stderr)
         exit(EXIT_FAILURE)

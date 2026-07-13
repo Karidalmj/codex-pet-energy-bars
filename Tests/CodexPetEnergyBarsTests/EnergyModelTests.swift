@@ -16,11 +16,11 @@ final class EnergyModelTests: XCTestCase {
 
     func testColorConfigurationNormalizesAndAppliesBothColors() throws {
         let colors = try XCTUnwrap(
-            EnergyColorConfiguration(weeklyHex: "12abEF", fiveHourHex: "#f57d14")
+            EnergyColorConfiguration(weeklyHex: "12abEF", todayHex: "#f57d14")
         )
         XCTAssertEqual(colors.weeklyHex, "#12ABEF")
-        XCTAssertEqual(colors.fiveHourHex, "#F57D14")
-        XCTAssertNil(EnergyColorConfiguration(weeklyHex: "purple", fiveHourHex: "#F57D14"))
+        XCTAssertEqual(colors.todayHex, "#F57D14")
+        XCTAssertNil(EnergyColorConfiguration(weeklyHex: "purple", todayHex: "#F57D14"))
 
         let weekly = try XCTUnwrap(colors.weeklyColor.usingColorSpace(.sRGB))
         XCTAssertEqual(weekly.redComponent, 0x12 / 255.0, accuracy: 0.0001)
@@ -35,7 +35,7 @@ final class EnergyModelTests: XCTestCase {
         let configURL = root.appendingPathComponent("colors.json")
         let environment = ["CODEX_PET_COLOR_CONFIG": configURL.path]
         let expected = try XCTUnwrap(
-            EnergyColorConfiguration(weeklyHex: "#4C9AFF", fiveHourHex: "#35C759")
+            EnergyColorConfiguration(weeklyHex: "#4C9AFF", todayHex: "#35C759")
         )
 
         try expected.save(environment: environment)
@@ -43,7 +43,36 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(EnergyColorConfiguration.load(environment: environment), expected)
     }
 
-    func testParserMapsShortAndLongWindows() throws {
+    func testColorConfigurationMigratesLegacyFiveHourColorToToday() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let configURL = root.appendingPathComponent("colors.json")
+        try "{\"schemaVersion\":1,\"weeklyColor\":\"#8C5CF5\",\"fiveHourColor\":\"#F57D14\"}"
+            .write(to: configURL, atomically: true, encoding: .utf8)
+
+        let colors = EnergyColorConfiguration.load(
+            environment: ["CODEX_PET_COLOR_CONFIG": configURL.path]
+        )
+        XCTAssertEqual(colors.weeklyHex, "#8C5CF5")
+        XCTAssertEqual(colors.todayHex, "#F57D14")
+    }
+
+    func testParserAcceptsCurrentWeeklyOnlyWindow() throws {
+        let response: [String: Any] = [
+            "result": ["rateLimits": [
+                "limitId": "codex",
+                "primary": ["usedPercent": 1, "windowDurationMins": 10080, "resetsAt": 5678],
+                "secondary": NSNull()
+            ]]
+        ]
+        let snapshot = try QuotaParser.snapshot(from: response, now: Date(timeIntervalSince1970: 10))
+        XCTAssertEqual(snapshot.weekly.remainingPercent, 99)
+        XCTAssertEqual(snapshot.energyLevel, .lively)
+    }
+
+    func testParserKeepsWeeklyWindowFromLegacyPair() throws {
         let response: [String: Any] = [
             "result": ["rateLimits": [
                 "primary": ["usedPercent": 11, "windowDurationMins": 300, "resetsAt": 1234],
@@ -51,9 +80,8 @@ final class EnergyModelTests: XCTestCase {
             ]]
         ]
         let snapshot = try QuotaParser.snapshot(from: response, now: Date(timeIntervalSince1970: 10))
-        XCTAssertEqual(snapshot.fiveHour.remainingPercent, 89)
         XCTAssertEqual(snapshot.weekly.remainingPercent, 39)
-        XCTAssertEqual(snapshot.energyLevel, .lively)
+        XCTAssertEqual(snapshot.energyLevel, .drowsy)
     }
 
     func testParserRejectsAnotherModelEvenWhenKeyedCodexBucketExists() {
@@ -89,22 +117,21 @@ final class EnergyModelTests: XCTestCase {
             "result": [
                 "rateLimits": [
                     "limitId": "codex",
-                    "primary": ["usedPercent": 5, "windowDurationMins": 300],
-                    "secondary": ["usedPercent": 3, "windowDurationMins": 10080]
+                    "primary": ["usedPercent": 1, "windowDurationMins": 10080],
+                    "secondary": NSNull()
                 ],
                 "rateLimitsByLimitId": [
                     "codex": [
                         "limitId": "codex",
-                        "primary": ["usedPercent": 1, "windowDurationMins": 300],
-                        "secondary": ["usedPercent": 0, "windowDurationMins": 10080]
+                        "primary": ["usedPercent": 0, "windowDurationMins": 10080],
+                        "secondary": NSNull()
                     ]
                 ]
             ]
         ]
 
         let snapshot = try QuotaParser.snapshot(from: response)
-        XCTAssertEqual(snapshot.fiveHour.remainingPercent, 95)
-        XCTAssertEqual(snapshot.weekly.remainingPercent, 97)
+        XCTAssertEqual(snapshot.weekly.remainingPercent, 99)
     }
 
     func testOverlayGeometryKeepsPetAligned() {
@@ -114,10 +141,9 @@ final class EnergyModelTests: XCTestCase {
         )
         let frame = OverlayGeometry.panelFrame(for: anchor)
         XCTAssertEqual(frame.origin.x, 1232)
-        XCTAssertEqual(frame.origin.y, 324)
+        XCTAssertEqual(frame.origin.y, 341)
         XCTAssertEqual(frame.width, 121)
-        XCTAssertEqual(frame.height, 168)
-        XCTAssertEqual(frame.minY + OverlayGeometry.footerHeight, 341)
+        XCTAssertEqual(frame.height, 151)
     }
 
     func testOverlayGeometryFollowsEveryPetMovementDelta() {
@@ -137,29 +163,12 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(OverlayController.petTrackingFramesPerSecond, 60)
     }
 
-    func testUsageFooterFormatsMillionsAndLocalResetTime() throws {
+    func testUsageTextFormatsMillions() {
         XCTAssertEqual(UsageFooterFormatter.dailyTokensText(1_234_567), "Today 1.23M")
         XCTAssertEqual(UsageFooterFormatter.dailyTokensText(423_545_334), "Today 423.55M")
         XCTAssertEqual(UsageFooterFormatter.dailyTokensText(nil), "Today —")
-
-        let timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 8 * 60 * 60))
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let reset = try XCTUnwrap(calendar.date(from: DateComponents(
-            year: 2026,
-            month: 7,
-            day: 11,
-            hour: 15,
-            minute: 45
-        )))
-        XCTAssertEqual(
-            UsageFooterFormatter.fiveHourResetText(
-                reset.timeIntervalSince1970,
-                timeZone: timeZone
-            ),
-            "5H 15:45"
-        )
-        XCTAssertEqual(UsageFooterFormatter.fiveHourResetText(nil), "5H —")
+        XCTAssertEqual(UsageFooterFormatter.dailyTokensValueText(1_234_567), "1.23M")
+        XCTAssertEqual(UsageFooterFormatter.dailyTokensValueText(nil), "—")
     }
 
     func testDailyTokenReaderMatchesWidgetAggregationAndReadsAppendsIncrementally() throws {
@@ -231,7 +240,6 @@ final class EnergyModelTests: XCTestCase {
 
     func testQuotaSnapshotExpiresInsteadOfPresentingStaleValuesAsCurrent() {
         let snapshot = QuotaSnapshot(
-            fiveHour: QuotaWindow(usedPercent: 5, windowDurationMins: 300, resetsAt: nil),
             weekly: QuotaWindow(usedPercent: 3, windowDurationMins: 10080, resetsAt: nil),
             fetchedAt: Date(timeIntervalSince1970: 100)
         )
@@ -241,22 +249,18 @@ final class EnergyModelTests: XCTestCase {
 
     func testSnapshotContinuityRejectsTheIntermittentResetWindow() {
         let accepted = QuotaSnapshot(
-            fiveHour: QuotaWindow(usedPercent: 58, windowDurationMins: 300, resetsAt: 1_783_742_600),
             weekly: QuotaWindow(usedPercent: 9, windowDurationMins: 10080, resetsAt: 1_784_329_400),
             fetchedAt: Date()
         )
         let next = QuotaSnapshot(
-            fiveHour: QuotaWindow(usedPercent: 59, windowDurationMins: 300, resetsAt: 1_783_742_600),
-            weekly: QuotaWindow(usedPercent: 9, windowDurationMins: 10080, resetsAt: 1_784_329_400),
+            weekly: QuotaWindow(usedPercent: 10, windowDurationMins: 10080, resetsAt: 1_784_329_400),
             fetchedAt: Date()
         )
         let intermittent = QuotaSnapshot(
-            fiveHour: QuotaWindow(usedPercent: 2, windowDurationMins: 300, resetsAt: 1_783_747_886),
             weekly: QuotaWindow(usedPercent: 0, windowDurationMins: 10080, resetsAt: 1_784_334_686),
             fetchedAt: Date()
         )
         let regressedSameWindow = QuotaSnapshot(
-            fiveHour: QuotaWindow(usedPercent: 57, windowDurationMins: 300, resetsAt: 1_783_742_600),
             weekly: QuotaWindow(usedPercent: 8, windowDurationMins: 10080, resetsAt: 1_784_329_400),
             fetchedAt: Date()
         )

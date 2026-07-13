@@ -235,26 +235,15 @@ final class DailyTokenUsageReader: @unchecked Sendable {
 
 enum UsageFooterFormatter {
     static func dailyTokensText(_ tokens: Int64?) -> String {
-        guard let tokens else { return "Today —" }
+        "Today \(dailyTokensValueText(tokens))"
+    }
+
+    static func dailyTokensValueText(_ tokens: Int64?) -> String {
+        guard let tokens else { return "—" }
         return String(
-            format: "Today %.2fM",
+            format: "%.2fM",
             locale: Locale(identifier: "en_US_POSIX"),
             Double(max(0, tokens)) / 1_000_000
         )
-    }
-
-    static func fiveHourResetText(
-        _ timestamp: TimeInterval?,
-        timeZone: TimeZone = .current
-    ) -> String {
-        guard let timestamp else { return "5H —" }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let components = calendar.dateComponents(
-            [.hour, .minute],
-            from: Date(timeIntervalSince1970: timestamp)
-        )
-        guard let hour = components.hour, let minute = components.minute else { return "5H —" }
-        return String(format: "5H %02d:%02d", hour, minute)
     }
 }
