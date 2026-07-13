@@ -19,18 +19,10 @@ final class OverlayController: NSObject, NSApplicationDelegate {
 
     override init() {
         let arguments = CommandLine.arguments
-        if let fiveIndex = arguments.firstIndex(of: "--mock-5h-used"),
-           arguments.indices.contains(fiveIndex + 1),
-           let fiveUsed = Double(arguments[fiveIndex + 1]) {
-            let weekUsed: Double
-            if let weekIndex = arguments.firstIndex(of: "--mock-week-used"),
-               arguments.indices.contains(weekIndex + 1) {
-                weekUsed = Double(arguments[weekIndex + 1]) ?? 40
-            } else {
-                weekUsed = 40
-            }
+        if let weekIndex = arguments.firstIndex(of: "--mock-week-used"),
+           arguments.indices.contains(weekIndex + 1),
+           let weekUsed = Double(arguments[weekIndex + 1]) {
             mockSnapshot = QuotaSnapshot(
-                fiveHour: QuotaWindow(usedPercent: fiveUsed, windowDurationMins: 300, resetsAt: nil),
                 weekly: QuotaWindow(usedPercent: weekUsed, windowDurationMins: 10080, resetsAt: nil),
                 fetchedAt: Date()
             )

@@ -1,19 +1,17 @@
 ---
 name: codex-pet-energy-bars
-description: Install, configure, start, stop, diagnose, or explain the W weekly and 5H quota bars, Today token usage, reset time, and optional quota-driven pet energy states. Use whenever the user asks about pet quota bars, token usage, reset time, mood states, their colors, dragging behavior, or this plugin.
+description: Install, configure, start, stop, diagnose, or explain the W weekly quota bar, Today token usage, and optional weekly-quota-driven pet energy states. Use whenever the user asks about the pet quota bar, token usage, mood states, their colors, dragging behavior, or this plugin.
 ---
 
 # Codex Pet Energy Bars
 
-This plugin adds two local quota bars to the pet the user already selected:
+This plugin adds one compact local status row to the pet the user already selected:
 
 - `W` is the remaining weekly quota.
-- `5H` is the remaining five-hour quota.
-- `Today` below the pet is the locally recorded token usage since midnight, shown in millions.
-- The right footer shows the authoritative 5H reset time in local time.
-- Users choose both colors during installation. W and Today share the weekly color; 5H and its reset time share the five-hour color.
+- `Today` on the right is the locally recorded token usage since midnight, shown in millions.
+- W is a purple bar by default; Today is orange by default. Users can choose both colors during installation.
 - The click-through overlay reads the live pet window position at 60 FPS so the bars follow dragging frame by frame.
-- A private energy pack, when already installed, switches one stable pet through lively `70-100`, drowsy `30-69`, and sleepy `0-29` states. Older five-level packs map to levels 5, 3, and 1.
+- A private energy pack, when already installed, switches one stable pet through lively `70-100`, drowsy `30-69`, and sleepy `0-29` weekly-energy states. Older five-level packs map to levels 5, 3, and 1.
 
 The companion reads rate limits from the authenticated local Codex app-server. Never ask the user for `OPENAI_API_KEY`.
 
@@ -36,7 +34,7 @@ To choose both colors again:
 To set exact hex colors non-interactively and restart the overlay:
 
 ```sh
-"$PLUGIN_ROOT/scripts/configure-colors.sh" --week "#4C9AFF" --five-hour "#35C759"
+"$PLUGIN_ROOT/scripts/configure-colors.sh" --week "#4C9AFF" --today "#35C759"
 ```
 
 To inspect the saved colors:

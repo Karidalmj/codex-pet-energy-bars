@@ -4,42 +4,57 @@ import Foundation
 struct EnergyColorConfiguration: Equatable {
     static let defaultColors = EnergyColorConfiguration(
         weeklyHex: "#8C5CF5",
-        fiveHourHex: "#F57D14"
+        todayHex: "#F57D14"
     )!
 
     let weeklyHex: String
-    let fiveHourHex: String
+    let todayHex: String
 
     private struct StoredColors: Codable {
+        let schemaVersion: Int
+        let weeklyColor: String
+        let todayColor: String
+    }
+
+    private struct LegacyStoredColors: Codable {
         let schemaVersion: Int
         let weeklyColor: String
         let fiveHourColor: String
     }
 
-    init?(weeklyHex: String, fiveHourHex: String) {
+    init?(weeklyHex: String, todayHex: String) {
         guard let weekly = Self.normalizedHex(weeklyHex),
-              let fiveHour = Self.normalizedHex(fiveHourHex) else { return nil }
+              let today = Self.normalizedHex(todayHex) else { return nil }
         self.weeklyHex = weekly
-        self.fiveHourHex = fiveHour
+        self.todayHex = today
     }
 
     var weeklyColor: NSColor {
         Self.color(from: weeklyHex)
     }
 
-    var fiveHourColor: NSColor {
-        Self.color(from: fiveHourHex)
+    var todayColor: NSColor {
+        Self.color(from: todayHex)
     }
 
     static func load(environment: [String: String] = ProcessInfo.processInfo.environment) -> EnergyColorConfiguration {
         let url = configurationURL(environment: environment)
-        guard let data = try? Data(contentsOf: url),
-              let stored = try? JSONDecoder().decode(StoredColors.self, from: data),
-              let colors = EnergyColorConfiguration(
-                  weeklyHex: stored.weeklyColor,
-                  fiveHourHex: stored.fiveHourColor
-              ) else { return defaultColors }
-        return colors
+        guard let data = try? Data(contentsOf: url) else { return defaultColors }
+        if let stored = try? JSONDecoder().decode(StoredColors.self, from: data),
+           let colors = EnergyColorConfiguration(
+               weeklyHex: stored.weeklyColor,
+               todayHex: stored.todayColor
+           ) {
+            return colors
+        }
+        if let legacy = try? JSONDecoder().decode(LegacyStoredColors.self, from: data),
+           let colors = EnergyColorConfiguration(
+               weeklyHex: legacy.weeklyColor,
+               todayHex: legacy.fiveHourColor
+           ) {
+            return colors
+        }
+        return defaultColors
     }
 
     func save(environment: [String: String] = ProcessInfo.processInfo.environment) throws {
@@ -53,9 +68,9 @@ struct EnergyColorConfiguration: Equatable {
 
     func encodedData() throws -> Data {
         let stored = StoredColors(
-            schemaVersion: 1,
+            schemaVersion: 2,
             weeklyColor: weeklyHex,
-            fiveHourColor: fiveHourHex
+            todayColor: todayHex
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
