@@ -1,6 +1,6 @@
 {
   "name": "codex-pet-energy-bars",
-  "version": "0.1.0+codex.20260713034220",
+  "version": "0.1.0+codex.20260717024034",
   "description": "Adds a configurable weekly quota bar and Today token usage above the currently selected Codex pet.",
   "author": {
     "name": "Codex Pet Energy Bars contributors"

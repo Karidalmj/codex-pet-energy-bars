@@ -231,12 +231,7 @@ final class CodexAppServerClient: @unchecked Sendable {
 
     private func shouldRestartSession(after error: Error) -> Bool {
         guard let quotaError = error as? QuotaError else { return true }
-        switch quotaError {
-        case .invalidResponse, .unstableSnapshot:
-            return false
-        case .codexBinaryNotFound, .launchFailed, .timeout:
-            return true
-        }
+        return quotaError.requiresSessionRestart
     }
 
     private func stopSession() {
