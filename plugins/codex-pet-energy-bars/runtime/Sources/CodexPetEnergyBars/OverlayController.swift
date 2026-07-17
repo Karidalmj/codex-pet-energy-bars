@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 final class OverlayController: NSObject, NSApplicationDelegate {
-    private static let quotaRefreshInterval: TimeInterval = 60
+    static let dataRefreshInterval: TimeInterval = 60
     private static let staleSnapshotInterval: TimeInterval = 120
     static let petTrackingFramesPerSecond: Double = 60
     private let stateReader = CodexStateReader()
@@ -11,10 +11,11 @@ final class OverlayController: NSObject, NSApplicationDelegate {
     private var quotaClient: CodexAppServerClient?
     private var panel: NSPanel!
     private var overlayView: EnergyOverlayView!
-    private var quotaTimer: Timer?
+    private var dataTimer: Timer?
     private var positionTimer: Timer?
     private var lastSnapshot: QuotaSnapshot?
     private var isRefreshingQuota = false
+    private var isRefreshingDailyTokens = false
     private let mockSnapshot: QuotaSnapshot?
 
     override init() {
@@ -58,7 +59,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
             overlayView.snapshot = mockSnapshot
             overlayView.dailyTokens = 1_230_000
         } else {
-            refreshQuota()
+            refreshData()
         }
         refreshPosition()
 
@@ -70,13 +71,15 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         }
         RunLoop.main.add(trackingTimer, forMode: .common)
         positionTimer = trackingTimer
-        quotaTimer = Timer.scheduledTimer(withTimeInterval: Self.quotaRefreshInterval, repeats: true) { [weak self] _ in
-            self?.refreshQuota()
+        let refreshTimer = Timer(timeInterval: Self.dataRefreshInterval, repeats: true) { [weak self] _ in
+            self?.refreshData()
         }
+        RunLoop.main.add(refreshTimer, forMode: .common)
+        dataTimer = refreshTimer
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        quotaTimer?.invalidate()
+        dataTimer?.invalidate()
         positionTimer?.invalidate()
     }
 
@@ -92,12 +95,38 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         panel.orderFrontRegardless()
     }
 
+    /// Keep both visible values on one cadence, but refresh them independently
+    /// so a rate-limit network/authentication failure can never freeze Today.
+    private func refreshData() {
+        refreshDailyTokens()
+        refreshQuota()
+    }
+
+    private func refreshDailyTokens() {
+        guard mockSnapshot == nil, !isRefreshingDailyTokens else { return }
+        isRefreshingDailyTokens = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self else { return }
+            let result = Result<Int64, Error> {
+                try self.tokenUsageReader.read()
+            }
+            DispatchQueue.main.async {
+                self.isRefreshingDailyTokens = false
+                switch result {
+                case .success(let dailyTokens):
+                    self.overlayView.dailyTokens = dailyTokens
+                case .failure(let error):
+                    fputs("codex-pet-energy-bars: Could not refresh Today tokens: \(error.localizedDescription)\n", stderr)
+                }
+            }
+        }
+    }
+
     private func refreshQuota() {
         guard mockSnapshot == nil, !isRefreshingQuota else { return }
         isRefreshingQuota = true
         DispatchQueue.global(qos: .utility).async { [weak self] in
             guard let self else { return }
-            let dailyTokens = try? self.tokenUsageReader.read()
             let quotaResult = Result<QuotaSnapshot, Error> {
                 guard let quotaClient = self.quotaClient else {
                     throw QuotaError.launchFailed("could not initialize Codex quota client")
@@ -107,9 +136,6 @@ final class OverlayController: NSObject, NSApplicationDelegate {
 
             DispatchQueue.main.async {
                 self.isRefreshingQuota = false
-                if let dailyTokens {
-                    self.overlayView.dailyTokens = dailyTokens
-                }
                 switch quotaResult {
                 case .success(let snapshot):
                     self.lastSnapshot = snapshot

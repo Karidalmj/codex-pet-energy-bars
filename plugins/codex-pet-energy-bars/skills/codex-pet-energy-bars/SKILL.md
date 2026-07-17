@@ -10,6 +10,8 @@ This plugin adds one compact local status row to the pet the user already select
 - `W` is the remaining weekly quota.
 - `Today` on the right is the locally recorded token usage since midnight, shown in millions.
 - W is a purple bar by default; Today is orange by default. Users can choose both colors during installation.
+- W and Today refresh on the same one-minute cadence. Their reads run independently so a quota request failure never freezes Today.
+- A failed Codex protocol, authentication, or network response rebuilds the long-lived app-server session automatically before retrying.
 - The click-through overlay reads the live pet window position at 60 FPS so the bars follow dragging frame by frame.
 - A private energy pack, when already installed, switches one stable pet through lively `70-100`, drowsy `30-69`, and sleepy `0-29` weekly-energy states. Older five-level packs map to levels 5, 3, and 1.
 

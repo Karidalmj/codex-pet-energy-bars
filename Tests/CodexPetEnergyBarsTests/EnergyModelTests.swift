@@ -271,6 +271,64 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertFalse(snapshot.isFresh(at: Date(timeIntervalSince1970: 220), maxAge: 120))
     }
 
+    func testVisibleDataRefreshesTogetherEveryMinute() {
+        XCTAssertEqual(OverlayController.dataRefreshInterval, 60)
+    }
+
+    func testProtocolFailureRebuildsLongLivedCodexSession() {
+        XCTAssertTrue(QuotaError.invalidResponse("token_revoked").requiresSessionRestart)
+        XCTAssertTrue(QuotaError.timeout.requiresSessionRestart)
+        XCTAssertTrue(QuotaError.launchFailed("ended").requiresSessionRestart)
+        XCTAssertFalse(QuotaError.unstableSnapshot.requiresSessionRestart)
+    }
+
+    func testClientRecoversFromRevokedTokenByStartingFreshAppServer() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let counter = root.appendingPathComponent("launch-count")
+        let binary = root.appendingPathComponent("mock-codex")
+        let quotedCounter = counter.path.replacingOccurrences(of: "'", with: "'\\''")
+        let script = """
+        #!/bin/zsh
+        counter='\(quotedCounter)'
+        instance=0
+        if [[ -f "$counter" ]]; then
+          instance="$(<"$counter")"
+        fi
+        (( instance += 1 ))
+        print -r -- "$instance" > "$counter"
+
+        while IFS= read -r line; do
+          if [[ "$line" == *'"method":"initialize"'* ]]; then
+            print -r -- '{"id":1,"result":{}}'
+          elif [[ "$line" == *rateLimits*read* ]]; then
+            id="$(print -r -- "$line" | /usr/bin/sed -E 's/.*"id":([0-9]+).*/\\1/')"
+            if [[ "$instance" -eq 1 ]]; then
+              print -r -- "{\\"id\\":$id,\\"error\\":{\\"code\\":-32603,\\"message\\":\\"token_revoked\\"}}"
+            else
+              print -r -- "{\\"id\\":$id,\\"result\\":{\\"rateLimits\\":{\\"limitId\\":\\"codex\\",\\"primary\\":{\\"usedPercent\\":50,\\"windowDurationMins\\":10080,\\"resetsAt\\":1784780190},\\"secondary\\":null}}}"
+            fi
+          fi
+        done
+        """
+        try script.write(to: binary, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o755],
+            ofItemAtPath: binary.path
+        )
+
+        let client = try CodexAppServerClient(environment: ["CODEX_BINARY": binary.path])
+        let snapshot = try client.fetchRateLimits(timeout: 2)
+
+        XCTAssertEqual(snapshot.weekly.remainingPercent, 50)
+        XCTAssertEqual(
+            try String(contentsOf: counter).trimmingCharacters(in: .whitespacesAndNewlines),
+            "2"
+        )
+    }
+
     func testSnapshotContinuityRejectsTheIntermittentResetWindow() {
         let accepted = QuotaSnapshot(
             weekly: QuotaWindow(usedPercent: 9, windowDurationMins: 10080, resetsAt: 1_784_329_400),

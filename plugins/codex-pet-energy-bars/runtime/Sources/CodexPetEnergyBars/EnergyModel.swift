@@ -129,6 +129,19 @@ enum QuotaError: LocalizedError {
     case invalidResponse(String)
     case unstableSnapshot
 
+    /// A long-lived Codex app-server can retain an OAuth token after Codex has
+    /// refreshed or replaced it. Server and protocol failures therefore need
+    /// a fresh child process; snapshot instability is a data-quality issue and
+    /// should keep using the same session while preserving the last good value.
+    var requiresSessionRestart: Bool {
+        switch self {
+        case .unstableSnapshot, .codexBinaryNotFound:
+            false
+        case .launchFailed, .timeout, .invalidResponse:
+            true
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         case .codexBinaryNotFound:
