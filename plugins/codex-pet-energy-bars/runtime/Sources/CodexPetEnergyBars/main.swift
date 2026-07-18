@@ -28,6 +28,24 @@ func printTodayTokens() throws {
     FileHandle.standardOutput.write(Data("\n".utf8))
 }
 
+func printPetAnchor() throws {
+    let state = try CodexStateReader().read()
+    var output: [String: Any] = ["isOpen": state.isOpen]
+    if let anchor = state.anchor {
+        output["anchor"] = [
+            "x": anchor.x,
+            "y": anchor.y,
+            "width": anchor.width,
+            "height": anchor.height
+        ]
+    } else {
+        output["anchor"] = NSNull()
+    }
+    let data = try JSONSerialization.data(withJSONObject: output, options: [.prettyPrinted, .sortedKeys])
+    FileHandle.standardOutput.write(data)
+    FileHandle.standardOutput.write(Data("\n".utf8))
+}
+
 if let index = CommandLine.arguments.firstIndex(of: "--set-colors"),
    CommandLine.arguments.indices.contains(index + 2) {
     guard let colors = EnergyColorConfiguration(
@@ -77,6 +95,16 @@ if CommandLine.arguments.contains("--today-tokens") {
     }
 }
 
+if CommandLine.arguments.contains("--pet-anchor") {
+    do {
+        try printPetAnchor()
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
 if let index = CommandLine.arguments.firstIndex(of: "--render-preview"),
    CommandLine.arguments.indices.contains(index + 1) {
     do {
@@ -111,6 +139,26 @@ if CommandLine.arguments.contains("--migrate-energy-packs") {
 if CommandLine.arguments.contains("--reload-avatar") {
     AvatarRendererReloader.reload()
     exit(EXIT_SUCCESS)
+}
+
+if CommandLine.arguments.contains("--prepare-shadowless-pet") {
+    do {
+        _ = try CodexAppearancePreference().ensureShadowlessPet(minimumFileAge: 0)
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
+
+if CommandLine.arguments.contains("--restore-native-pet-rendering") {
+    do {
+        try CodexAppearancePreference().restoreOriginalPreference()
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
 }
 
 if let index = CommandLine.arguments.firstIndex(of: "--set-energy-level"),

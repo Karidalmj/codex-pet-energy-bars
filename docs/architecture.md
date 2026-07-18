@@ -37,13 +37,17 @@ The first GitHub installation asks independently for the W and Today colors. Mar
 
 ## Frame-by-frame position tracking
 
-Codex persists pet visibility and anchor geometry in `~/.codex/.codex-global-state.json`. The companion also finds the live Codex pet window so dragging does not wait for a delayed persisted-state write. The live anchor is derived from the window origin plus the mascot's stable in-window offset; the duplicated absolute anchor is only a fallback. This avoids a one-frame double movement when Codex persists the window and anchor fields on adjacent drag frames.
+Codex persists pet visibility and placement in `~/.codex/.codex-global-state.json`. Older builds stored the complete window, anchor, and mascot geometry. Current builds store only the mascot's top-left position and display bounds. The companion supports both schemas.
+
+For the current schema, the live native mascot-effect window and draggable pet root share a center. Their measured padding recovers the exact mascot rectangle, including its width and height, without guessing from a particular pet. For the legacy schema, the live anchor is still derived from the window origin plus the mascot's stable in-window offset. In both cases, dragging does not wait for a delayed persisted-state write.
 
 While the pet is visible, the overlay samples the live position at 60 FPS. Electron top-left coordinates are converted to AppKit bottom-left coordinates, and every horizontal or vertical pet delta is applied one-for-one to the overlay frame. The bar window therefore moves with the pet throughout a drag rather than jumping to the final position afterward.
 
 ## Rendering
 
 The companion window is borderless, non-activating, transparent, shadow-free, and ignores mouse input. Its geometry reserves one compact row above the pet: the W bar occupies the left column and Today occupies the right column. Nothing is drawn below the feet. The pet's own rectangle stays exactly aligned with the native pet window. No mood layer, veil, background, or pet shadow is drawn.
+
+Current Codex builds can create a separate native mascot-fog layer behind the pet. The companion persists Codex's own `avatar-overlay-force-non-native-rendering` fallback preference, which removes that fog after the desktop app is restarted once. The original preference is recorded for uninstall. This does not edit the Codex app bundle, hide the mascot, or change unrelated windows.
 
 ## Pet independence
 

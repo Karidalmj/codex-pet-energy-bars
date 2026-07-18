@@ -1,6 +1,6 @@
 {
   "name": "codex-pet-energy-bars",
-  "version": "0.1.0+codex.20260717024034",
+  "version": "0.1.0+codex.20260718083628",
   "description": "Adds a configurable weekly quota bar and Today token usage above the currently selected Codex pet.",
   "author": {
     "name": "Codex Pet Energy Bars contributors"
@@ -9,7 +9,7 @@
   "interface": {
     "displayName": "Codex Pet Energy Bars",
     "shortDescription": "Turn Codex quota into your pet's energy.",
-    "longDescription": "Shows one W weekly quota bar and locally recorded Today token usage in a compact row above the user's existing Codex pet. Users choose both colors during installation. Optional private packs can use three distinct weekly-energy states. The overlay follows pet dragging at 60 FPS, ships no pet artwork, and requires no API key.",
+    "longDescription": "Shows one W weekly quota bar and locally recorded Today token usage in a compact row above the user's existing Codex pet. Users choose both colors during installation. Optional private packs can use three distinct weekly-energy states. The shadowless overlay follows pet dragging at 60 FPS, ships no pet artwork, and requires no API key.",
     "developerName": "Codex Pet Energy Bars contributors",
     "category": "Productivity",
     "capabilities": [
@@ -17,7 +17,8 @@
       "Local daily token counter",
       "Three-band private pet energy states",
       "User-selectable bar colors",
-      "60 FPS pet tracking"
+      "60 FPS pet tracking",
+      "Shadowless pet presentation"
     ],
     "defaultPrompt": "Check or manage the energy bars above my Codex pet."
   }

@@ -34,6 +34,8 @@ codex plugin add codex-pet-energy-bars@codex-pet-energy-bars
 
 安装完成后，血条会自动出现在当前宠物的耳朵上方，不需要填写 API Key。
 
+首次安装或升级后，请完全退出并重新打开一次 Codex，让无阴影的宠物显示方式生效。
+
 ## 最终效果
 
 ```text

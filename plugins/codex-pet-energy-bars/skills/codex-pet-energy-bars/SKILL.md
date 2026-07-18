@@ -13,6 +13,8 @@ This plugin adds one compact local status row to the pet the user already select
 - W and Today refresh on the same one-minute cadence. Their reads run independently so a quota request failure never freezes Today.
 - A failed Codex protocol, authentication, or network response rebuilds the long-lived app-server session automatically before retrying.
 - The click-through overlay reads the live pet window position at 60 FPS so the bars follow dragging frame by frame.
+- Both legacy and current Codex pet-position schemas are supported. Current builds recover the mascot rectangle from the live native pet windows when the saved state contains only `x` and `y`.
+- The companion persists Codex's built-in non-native pet-rendering fallback to remove the new mascot fog. Explain that Codex must be fully restarted once after install or upgrade. The original preference is backed up for uninstall; the app bundle is never edited.
 - A private energy pack, when already installed, switches one stable pet through lively `70-100`, drowsy `30-69`, and sleepy `0-29` weekly-energy states. Older five-level packs map to levels 5, 3, and 1.
 
 The companion reads rate limits from the authenticated local Codex app-server. Never ask the user for `OPENAI_API_KEY`.
