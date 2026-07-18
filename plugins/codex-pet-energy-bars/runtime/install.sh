@@ -32,6 +32,7 @@ fi
 swift build -c release --package-path "$RUNTIME_ROOT" --scratch-path "$BUILD_ROOT"
 mkdir -p "$BIN_DIR" "$HOME/Library/LaunchAgents" "$DEST/logs"
 install -m 755 "$BUILD_ROOT/release/codex-pet-energy-bars" "$BIN_DIR/codex-pet-energy-bars"
+"$BIN_DIR/codex-pet-energy-bars" --prepare-shadowless-pet >/dev/null 2>&1 || true
 
 sed \
   -e "s|__PROGRAM__|$BIN_DIR/codex-pet-energy-bars|g" \

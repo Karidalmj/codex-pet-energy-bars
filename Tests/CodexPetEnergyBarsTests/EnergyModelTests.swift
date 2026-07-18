@@ -187,6 +187,126 @@ final class EnergyModelTests: XCTestCase {
         XCTAssertEqual(resolved, NSPoint(x: 1_263, y: 658))
     }
 
+    func testCurrentCodexStateSchemaRecoversMascotRectFromNativeWindows() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let stateURL = root.appendingPathComponent(".codex-global-state.json")
+        let configURL = root.appendingPathComponent("config.toml")
+        try #"{"electron-avatar-overlay-open":true,"electron-avatar-overlay-bounds":{"x":1197,"y":643,"displayBounds":{"x":0,"y":0,"width":1470,"height":956},"displayId":1,"placement":"top-end"}}"#
+            .write(to: stateURL, atomically: true, encoding: .utf8)
+        try "avatar-overlay-mascot-width-px = 105\n"
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        let reader = CodexStateReader(
+            stateURL: stateURL,
+            configURL: configURL,
+            windowsProvider: {
+                [
+                    CodexWindowSnapshot(
+                        id: 1,
+                        ownerName: "ChatGPT",
+                        name: "Codex",
+                        layer: 3,
+                        bounds: NSRect(x: 1058, y: 643, width: 384, height: 114)
+                    ),
+                    CodexWindowSnapshot(
+                        id: 2,
+                        ownerName: "ChatGPT",
+                        name: "Codex Pet Mascot Effect",
+                        layer: 2,
+                        bounds: NSRect(x: 1137, y: 583, width: 225, height: 234)
+                    )
+                ]
+            }
+        )
+
+        let state = try reader.read()
+
+        XCTAssertTrue(state.isOpen)
+        XCTAssertEqual(state.anchor?.x, 1197)
+        XCTAssertEqual(state.anchor?.y, 643)
+        XCTAssertEqual(state.anchor?.width, 105)
+        XCTAssertEqual(state.anchor?.height, 114)
+    }
+
+    func testCurrentCodexStateUsesLiveWindowsForEveryDragFrame() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let stateURL = root.appendingPathComponent(".codex-global-state.json")
+        let configURL = root.appendingPathComponent("config.toml")
+        try #"{"electron-avatar-overlay-open":true,"electron-avatar-overlay-bounds":{"x":1197,"y":643,"displayBounds":{"x":0,"y":0,"width":1470,"height":956}}}"#
+            .write(to: stateURL, atomically: true, encoding: .utf8)
+        try "avatar-overlay-mascot-width-px = 105\n"
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        let reader = CodexStateReader(
+            stateURL: stateURL,
+            configURL: configURL,
+            windowsProvider: {
+                [
+                    CodexWindowSnapshot(
+                        id: 1,
+                        ownerName: "ChatGPT",
+                        name: "Codex",
+                        layer: 3,
+                        bounds: NSRect(x: 1081, y: 632, width: 384, height: 114)
+                    ),
+                    CodexWindowSnapshot(
+                        id: 2,
+                        ownerName: "ChatGPT",
+                        name: "Codex Pet Mascot Effect",
+                        layer: 2,
+                        bounds: NSRect(x: 1160, y: 572, width: 225, height: 234)
+                    )
+                ]
+            }
+        )
+
+        let state = try reader.read()
+
+        XCTAssertEqual(state.anchor?.x, 1220)
+        XCTAssertEqual(state.anchor?.y, 632)
+        XCTAssertEqual((state.anchor?.x ?? 0) - 1197, 23)
+        XCTAssertEqual((state.anchor?.y ?? 0) - 643, -11)
+    }
+
+    func testShadowlessRootWindowKeepsStableMascotOffsetDuringDrag() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let stateURL = root.appendingPathComponent(".codex-global-state.json")
+        let configURL = root.appendingPathComponent("config.toml")
+        try #"{"electron-avatar-overlay-open":true,"electron-avatar-overlay-bounds":{"x":1197,"y":643,"displayBounds":{"x":0,"y":0,"width":1470,"height":956}}}"#
+            .write(to: stateURL, atomically: true, encoding: .utf8)
+        try "avatar-overlay-mascot-width-px = 105\n"
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        var rootOrigin = NSPoint(x: 1058, y: 643)
+        let reader = CodexStateReader(
+            stateURL: stateURL,
+            configURL: configURL,
+            windowsProvider: {
+                [CodexWindowSnapshot(
+                    id: 1,
+                    ownerName: "ChatGPT",
+                    name: "Codex",
+                    layer: 3,
+                    bounds: NSRect(origin: rootOrigin, size: NSSize(width: 384, height: 114))
+                )]
+            }
+        )
+
+        XCTAssertEqual(try reader.read().anchor?.x, 1197)
+        XCTAssertEqual(try reader.read().anchor?.y, 643)
+
+        rootOrigin = NSPoint(x: 1081, y: 632)
+        let moved = try reader.read()
+        XCTAssertEqual(moved.anchor?.x, 1220)
+        XCTAssertEqual(moved.anchor?.y, 632)
+    }
+
     func testUsageTextFormatsMillions() {
         XCTAssertEqual(UsageFooterFormatter.dailyTokensText(1_234_567), "Today 1.23M")
         XCTAssertEqual(UsageFooterFormatter.dailyTokensText(423_545_334), "Today 423.55M")
@@ -273,6 +393,68 @@ final class EnergyModelTests: XCTestCase {
 
     func testVisibleDataRefreshesTogetherEveryMinute() {
         XCTAssertEqual(OverlayController.dataRefreshInterval, 60)
+    }
+
+    func testCodexStateCacheIsShortEnoughForPetVisibilityChanges() {
+        XCTAssertLessThanOrEqual(CodexStateReader.stateCacheInterval, 0.25)
+    }
+
+    func testPetWindowTrackerKeepsOnlyFloatingCodexWindows() {
+        XCTAssertTrue(CodexPetWindowTracker.isPetWindowCandidate(
+            CodexWindowSnapshot(
+                id: 1,
+                ownerName: "ChatGPT",
+                name: "Codex Pet Mascot Effect",
+                layer: 2,
+                bounds: NSRect(x: 100, y: 100, width: 225, height: 234)
+            )
+        ))
+        XCTAssertFalse(CodexPetWindowTracker.isPetWindowCandidate(
+            CodexWindowSnapshot(
+                id: 2,
+                ownerName: "ChatGPT",
+                name: "ChatGPT",
+                layer: 0,
+                bounds: NSRect(x: 0, y: 0, width: 1400, height: 900)
+            )
+        ))
+    }
+
+    func testShadowlessPreferencePreservesOtherCodexStateAndRestoresOriginalValue() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let stateURL = root.appendingPathComponent(".codex-global-state.json")
+        let backupURL = root.appendingPathComponent("plugin-state/original-rendering.json")
+        let initial: [String: Any] = [
+            "electron-avatar-overlay-open": true,
+            CodexAppearancePreference.persistedAtomsKey: [
+                "another-setting": "preserved",
+                CodexAppearancePreference.atomKey: false
+            ]
+        ]
+        try JSONSerialization.data(withJSONObject: initial)
+            .write(to: stateURL, options: .atomic)
+        let preference = CodexAppearancePreference(stateURL: stateURL, backupURL: backupURL)
+
+        XCTAssertTrue(try preference.ensureShadowlessPet(minimumFileAge: 0))
+        var updated = try jsonObject(at: stateURL)
+        var atoms = try XCTUnwrap(
+            updated[CodexAppearancePreference.persistedAtomsKey] as? [String: Any]
+        )
+        XCTAssertEqual(atoms[CodexAppearancePreference.atomKey] as? Bool, true)
+        XCTAssertEqual(atoms["another-setting"] as? String, "preserved")
+        XCTAssertEqual(updated["electron-avatar-overlay-open"] as? Bool, true)
+
+        try preference.restoreOriginalPreference()
+        updated = try jsonObject(at: stateURL)
+        atoms = try XCTUnwrap(
+            updated[CodexAppearancePreference.persistedAtomsKey] as? [String: Any]
+        )
+        XCTAssertEqual(atoms[CodexAppearancePreference.atomKey] as? Bool, false)
+        XCTAssertEqual(atoms["another-setting"] as? String, "preserved")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
     }
 
     func testProtocolFailureRebuildsLongLivedCodexSession() {
@@ -515,6 +697,13 @@ final class EnergyModelTests: XCTestCase {
           102 /Applications/ChatGPT.app/Helpers/Codex (Renderer) --renderer-client-id=7
         """
         XCTAssertEqual(AvatarRendererReloader.avatarRendererPID(from: processes), 101)
+    }
+
+    private func jsonObject(at url: URL) throws -> [String: Any] {
+        let data = try Data(contentsOf: url)
+        return try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any]
+        )
     }
 
     private func tokenLine(timestamp: String, total: Int64, last: Int64) -> String {

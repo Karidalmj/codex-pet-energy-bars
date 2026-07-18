@@ -11,6 +11,9 @@ if [[ -x "$BIN" ]]; then
   "$BIN" --restore-base-pet >/dev/null 2>&1 || true
 fi
 launchctl bootout "$DOMAIN/$LABEL" >/dev/null 2>&1 || true
+if [[ -x "$BIN" ]]; then
+  "$BIN" --restore-native-pet-rendering >/dev/null 2>&1 || true
+fi
 rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
 
 # Remove obsolete schema-1 variants even when uninstalling an upgraded copy.

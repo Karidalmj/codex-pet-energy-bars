@@ -6,6 +6,8 @@ final class OverlayController: NSObject, NSApplicationDelegate {
     private static let staleSnapshotInterval: TimeInterval = 120
     static let petTrackingFramesPerSecond: Double = 60
     private let stateReader = CodexStateReader()
+    private let petWindowTracker = CodexPetWindowTracker()
+    private let appearancePreference = CodexAppearancePreference()
     private let tokenUsageReader = DailyTokenUsageReader()
     private let energyPackManager = EnergyPackManager()
     private var quotaClient: CodexAppServerClient?
@@ -13,6 +15,7 @@ final class OverlayController: NSObject, NSApplicationDelegate {
     private var overlayView: EnergyOverlayView!
     private var dataTimer: Timer?
     private var positionTimer: Timer?
+    private var appearanceTimer: Timer?
     private var lastSnapshot: QuotaSnapshot?
     private var isRefreshingQuota = false
     private var isRefreshingDailyTokens = false
@@ -76,23 +79,53 @@ final class OverlayController: NSObject, NSApplicationDelegate {
         }
         RunLoop.main.add(refreshTimer, forMode: .common)
         dataTimer = refreshTimer
+
+        refreshAppearancePreference()
+        let appearanceTimer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            self?.refreshAppearancePreference()
+        }
+        RunLoop.main.add(appearanceTimer, forMode: .common)
+        self.appearanceTimer = appearanceTimer
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         dataTimer?.invalidate()
         positionTimer?.invalidate()
+        appearanceTimer?.invalidate()
+    }
+
+    private func refreshAppearancePreference() {
+        DispatchQueue.global(qos: .utility).async { [appearancePreference] in
+            _ = try? appearancePreference.ensureShadowlessPet()
+        }
     }
 
     private func refreshPosition() {
-        guard let state = try? stateReader.read(), state.isOpen, let anchor = state.anchor else {
-            panel.orderOut(nil)
+        let windows = petWindowTracker.snapshots()
+        guard
+            let state = try? stateReader.read(windows: windows),
+            state.isOpen,
+            let anchor = state.anchor
+        else {
+            if panel.isVisible {
+                panel.orderOut(nil)
+            }
             return
         }
         let frame = OverlayGeometry.panelFrame(for: anchor)
-        overlayView.petSize = NSSize(width: anchor.width, height: anchor.height)
-        overlayView.frame = NSRect(origin: .zero, size: frame.size)
-        panel.setFrame(frame, display: false)
-        panel.orderFrontRegardless()
+        let petSize = NSSize(width: anchor.width, height: anchor.height)
+        if overlayView.petSize != petSize {
+            overlayView.petSize = petSize
+        }
+        if overlayView.frame.size != frame.size {
+            overlayView.frame = NSRect(origin: .zero, size: frame.size)
+        }
+        if panel.frame != frame {
+            panel.setFrame(frame, display: false)
+        }
+        if !panel.isVisible {
+            panel.orderFrontRegardless()
+        }
     }
 
     /// Keep both visible values on one cadence, but refresh them independently
